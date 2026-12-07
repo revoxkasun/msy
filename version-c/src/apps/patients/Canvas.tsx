@@ -289,13 +289,11 @@ function EOCNode({ eoc, x, y, selected, open, scanning, onSelect, onOpen }: { eo
   const waiting = needsYou(eoc);
   const scheduled = eoc.touchpoints.filter((t) => t.status === 'scheduled').length;
   const Icon = SPECIALTY_ICON[eoc.specialty];
-  // Episodes that need nothing and are not open on the canvas step back.
-  const dim = !selected && !open && !scanning && waiting === 0;
   return (
     <>
     <button
       type="button"
-      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${dim ? ' is-dim' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}`}
+      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}`}
       style={{ left: x, top: y, width: EOC_COL.w, height: EOC_COL.h }}
       aria-pressed={selected}
       aria-label={`${eoc.title}, ${eoc.status === 'active' ? 'active' : 'closed'} episode of care${waiting ? `, ${waiting} needs you` : ''}. Show touchpoints`}

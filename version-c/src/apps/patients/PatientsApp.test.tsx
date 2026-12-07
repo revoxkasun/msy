@@ -106,13 +106,11 @@ describe('Patients app', () => {
     expect(screen.queryByRole('button', { name: 'Lab result: HbA1c. Open' })).not.toBeInTheDocument();
   });
 
-  it('episodes and touchpoints show status, and quiet episodes step back', async () => {
+  it('episodes and touchpoints show status, and no episode is faded', async () => {
     const { user } = setup();
     expect(within(eoc(/^Knee replacement/)).getByText('Closed')).toBeInTheDocument();
     expect(within(eoc(/^Knee replacement/)).getByText('All 2 done')).toBeInTheDocument();
-    expect(eoc(/^Knee replacement/)).toHaveClass('is-dim');
-    expect(eoc(/^Hypertension/)).toHaveClass('is-dim');
-    expect(eoc(/^Type 2 diabetes/)).not.toHaveClass('is-dim'); // needs you
+    for (const name of [/^Knee replacement/, /^Hypertension/, /^Type 2 diabetes/]) expect(eoc(name)).not.toHaveClass('is-dim');
     await user.click(eoc(/^Chest pain admission/));
     const troponin = screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' });
     expect(within(troponin).getByText('Review')).toBeInTheDocument();

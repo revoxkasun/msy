@@ -1274,16 +1274,6 @@ button.pt-node:hover {
   box-shadow: 0 0 0 3px rgba(0, 144, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.05);
 }
 
-/* Episodes that need nothing and are not open step back, like the faded cards in the reference. */
-.pt-node.is-dim {
-  opacity: 0.55;
-}
-
-.pt-node.is-dim:hover,
-.pt-node.is-dim:focus-visible {
-  opacity: 1;
-}
-
 .pt-node__head {
   display: flex;
   align-items: flex-start;
