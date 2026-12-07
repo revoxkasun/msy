@@ -187,11 +187,10 @@ describe('Patients app', () => {
     expect(screen.getByRole('button', { name: 'Pin Amara Perera', pressed: false })).toBeInTheDocument();
   });
 
-  it('clicking "Refreshed" refreshes the whole patient', async () => {
-    const { user } = setup();
-    await user.click(screen.getByRole('button', { name: /^Refreshed 1m ago$/ }));
-    expect(screen.getByRole('button', { name: /^Refreshing…$/ })).toBeDisabled();
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Refreshed just now$/ })).toBeInTheDocument(), SLOW);
+  it('the header shows no refresh control', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: /^Refresh/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Refreshed/)).not.toBeInTheDocument();
   });
 
   it('export shows a progress toast, then where the file went; Cancel stops it', async () => {

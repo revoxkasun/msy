@@ -2,7 +2,7 @@ import './patients.css';
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { useNow } from '../../components/useNow';
 import { PatientCanvas, type CanvasAdd } from './Canvas';
-import { isMine, refreshedLabel, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
+import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
 import { MinionPanel, type CaraCanvas } from './Minion';
@@ -15,7 +15,6 @@ import {
   IconPerson,
   IconPin,
   IconPlus,
-  IconRefresh,
   IconSearch,
   IconUnpin,
 } from './icons';
@@ -284,7 +283,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   /** How much of the window Cara's panel covers on a small screen. */
   const [panelCover, setPanelCover] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [refresh, setRefresh] = useState<Record<string, number>>({});
+  const [, setRefresh] = useState<Record<string, number>>({});
   const [refreshing, setRefreshing] = useState<Record<string, true>>({});
   const timers = useRef<number[]>([]);
   const shell = useRef<HTMLDivElement>(null);
@@ -299,9 +298,6 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
 
   const patient = patients.find((p) => p.id === selectedId) ?? null;
   const [query, setQuery] = useState('');
-  // Demo: every card was last refreshed a minute before the app opened.
-  const [openedAt] = useState(() => Date.now() - 60_000);
-  const refreshedAt = (id: string) => refresh[id] ?? openedAt;
 
   const update = (id: string, patch: Partial<Patient> | ((p: Patient) => Partial<Patient>)) =>
     setPatients((list) => list.map((p) => (p.id === id ? { ...p, ...(typeof patch === 'function' ? patch(p) : patch) } : p)));
@@ -642,11 +638,6 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                   </div>
                   <div className="pt-subtitle">
                     <span className="pt-subtitle__location">{patient.location}</span>
-                    <span aria-hidden="true">·</span>
-                    <button type="button" className="pt-refresh pt-refresh--card" onClick={() => refreshCard(patient)} disabled={cardRefreshing} aria-live="polite">
-                      <span>{cardRefreshing ? 'Refreshing…' : refreshedLabel(refreshedAt(patient.id), now)}</span>
-                      {cardRefreshing ? <Spinner /> : <IconRefresh size={18} />}
-                    </button>
                     {autoRefresh[patient.id] && <span className="pt-chip">Auto refresh</span>}
                   </div>
                 </div>
