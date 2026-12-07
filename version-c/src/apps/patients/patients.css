@@ -3294,7 +3294,6 @@ button.pt-crumb:hover {
 .pt-quick__chip.is-on {
   color: var(--pt-blue);
   background: rgba(0, 144, 255, 0.1);
-  box-shadow: inset 0 0 0 1.5px rgba(0, 144, 255, 0.55);
 }
 
 .pt-quick__chips--inline .pt-quick__chip {
@@ -3342,4 +3341,14 @@ button.pt-crumb:hover {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 2px;
+}
+
+/* Highlight rings only where you type: inputs, text areas and selects. Buttons, cards and
+   rows in the Patients app show no ring when they take focus. */
+.pt-shell button:focus-visible,
+.pt-shell [tabindex]:focus-visible,
+.pt-shell [role='menuitem']:focus-visible,
+.pt-shell .pt-node:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

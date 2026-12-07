@@ -89,7 +89,8 @@ function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: numb
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    (el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'))?.focus();
+    // Typing goes straight to a form's first field; the menu itself opens with nothing highlighted.
+    (el.querySelector<HTMLElement>('[data-autofocus]') ?? el).focus();
   }, [page]);
   const defaultTitle = QUICK_KINDS.find((k) => k.kind === tpKind)!.title;
   useEffect(() => {
@@ -110,6 +111,7 @@ function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: numb
     <div
       ref={ref}
       className="pt-menu pt-add-menu"
+      tabIndex={-1}
       role="menu"
       aria-label={page === 'root' ? 'Add to canvas' : page === 'tp' ? 'New touchpoint' : 'New episode of care'}
       style={{ left: x, top: y }}
