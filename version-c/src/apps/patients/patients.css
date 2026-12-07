@@ -3236,3 +3236,9 @@ button.pt-crumb:hover {
   transform: translate(0, -50%);
   transition-delay: 250ms;
 }
+
+/* Full screen: square corners, like a full-screen Mac window. */
+.app-window--patients.is-maximized,
+.app-window--patients.is-maximized .pt-app {
+  border-radius: 0;
+}

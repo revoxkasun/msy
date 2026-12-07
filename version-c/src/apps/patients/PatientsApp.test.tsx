@@ -545,4 +545,14 @@ describe('Patients app', () => {
     await user.click(screen.getByRole('button', { name: 'Close Patients' }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('the green light enters and exits full screen', async () => {
+    const onMaximize = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<PatientsApp dragHandlers={{}} onClose={() => {}} onMaximize={onMaximize} />);
+    await user.click(screen.getByRole('button', { name: 'Enter full screen' }));
+    expect(onMaximize).toHaveBeenCalledTimes(1);
+    rerender(<PatientsApp dragHandlers={{}} onClose={() => {}} maximized onMaximize={onMaximize} />);
+    expect(screen.getByRole('button', { name: 'Exit full screen' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

@@ -39,6 +39,10 @@ describe('switching accounts', () => {
     os.moveWindow(mail.id, 300, 222);
     os.resizeWindow(mail.id, { x: 300, y: 222, width: 640, height: 420 });
     expect(os.getState().windows[0]).toMatchObject({ width: 640, height: 420 });
+    os.toggleMaximize(mail.id);
+    expect(os.getState().windows[0]).toMatchObject({ maximized: true, width: 640 });
+    os.toggleMaximize(mail.id);
+    expect(os.getState().windows[0]).toMatchObject({ maximized: false, x: 300, y: 222, width: 640, height: 420 });
     const aWindows = os.getState().windows;
 
     os.openSessionScreen();

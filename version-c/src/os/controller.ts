@@ -604,6 +604,12 @@ export class OSController {
     this.updateWindow(id, { x, y });
   }
 
+  /** The green light: full screen, or back to its own frame. */
+  toggleMaximize(id: string) {
+    const w = this.state.windows.find((x) => x.id === id);
+    if (w) this.updateWindow(id, { maximized: !w.maximized });
+  }
+
   /** A new frame from dragging an edge or corner. */
   resizeWindow(id: string, frame: { x: number; y: number; width: number; height: number }) {
     this.updateWindow(id, frame);

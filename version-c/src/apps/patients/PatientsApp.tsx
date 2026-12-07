@@ -27,6 +27,9 @@ interface Props {
   /** Drag the window by the sidebar header (the window's title bar). */
   dragHandlers: HTMLAttributes<HTMLElement>;
   onClose: () => void;
+  /** The green light: full screen and back. */
+  maximized?: boolean;
+  onMaximize?: () => void;
 }
 
 /** Time a refresh takes in the demo. */
@@ -259,7 +262,7 @@ function ShareDialog({ patient, onClose, onCopy }: { patient: Patient; onClose: 
 
 /* ------------------------------------------------------------------ */
 
-export function PatientsApp({ dragHandlers, onClose }: Props) {
+export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize }: Props) {
   const now = useNow(15_000).getTime();
   const [patients, setPatients] = useState<Patient[]>(seedPatients);
   const [selectedId, setSelectedId] = useState<string | null>('amara');
@@ -523,7 +526,15 @@ export function PatientsApp({ dragHandlers, onClose }: Props) {
           <div className="pt-traffic">
             <button type="button" className="pt-traffic__light pt-traffic__light--close" aria-label="Close Patients" onClick={onClose} />
             <span className="pt-traffic__light pt-traffic__light--min" aria-hidden="true" />
-            <span className="pt-traffic__light pt-traffic__light--max" aria-hidden="true" />
+            <button
+              type="button"
+              className="pt-traffic__light pt-traffic__light--max"
+              aria-label={maximized ? 'Exit full screen' : 'Enter full screen'}
+              aria-pressed={maximized}
+              title={maximized ? 'Exit full screen' : 'Enter full screen'}
+              onClick={onMaximize}
+              disabled={!onMaximize}
+            />
           </div>
           <div className="pt-sidebar__header">
             <h1 className="pt-sidebar__title">Patients</h1>

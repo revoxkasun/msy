@@ -43,6 +43,8 @@ export interface AppWindow {
   width: number;
   height: number;
   z: number;
+  /** Full screen: fills the desktop below the Status Bar. Its frame is kept for when it comes back. */
+  maximized?: boolean;
   /** User content in the window. Part of the session, so it is sealed on lock. */
   text: string;
 }

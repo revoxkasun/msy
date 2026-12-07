@@ -8,6 +8,7 @@ interface Props {
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
   onResize?: (frame: Frame) => void;
+  onMaximize?: () => void;
   onClose: () => void;
   onText: (text: string) => void;
 }
@@ -72,7 +73,8 @@ export function useWindowDrag(win: AppWindow, onMove: (x: number, y: number) => 
   const drag = useRef<{ dx: number; dy: number } | null>(null);
   return {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if ((e.target as HTMLElement).closest('button, a, input, [role="menu"]')) return;
+      // Full screen windows stay put.
+      if (win.maximized || (e.target as HTMLElement).closest('button, a, input, [role="menu"]')) return;
       drag.current = { dx: e.clientX - win.x, dy: e.clientY - win.y };
       e.currentTarget.setPointerCapture?.(e.pointerId);
     },
@@ -85,21 +87,22 @@ export function useWindowDrag(win: AppWindow, onMove: (x: number, y: number) => 
   };
 }
 
-export function AppWindowView({ win, ownerName, onFocus, onMove, onResize, onClose, onText }: Props) {
+export function AppWindowView({ win, ownerName, onFocus, onMove, onResize, onMaximize, onClose, onText }: Props) {
   const dragHandlers = useWindowDrag(win, onMove);
-  const frame = { left: win.x, top: win.y, width: win.width, height: win.height, zIndex: 10 + win.z };
+  const frame = win.maximized ? { zIndex: 10 + win.z } : { left: win.x, top: win.y, width: win.width, height: win.height, zIndex: 10 + win.z };
+  const resizable = onResize && !win.maximized;
 
   if (win.appId === 'patients') {
     return (
-      <section className="app-window app-window--patients" style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
-        <PatientsApp dragHandlers={dragHandlers} onClose={onClose} />
-        {onResize && <ResizeHandles win={win} min={{ w: 760, h: 480 }} onResize={onResize} />}
+      <section className={`app-window app-window--patients${win.maximized ? ' is-maximized' : ''}`} style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
+        <PatientsApp dragHandlers={dragHandlers} onClose={onClose} maximized={!!win.maximized} onMaximize={onMaximize} />
+        {resizable && onResize && <ResizeHandles win={win} min={{ w: 760, h: 480 }} onResize={onResize} />}
       </section>
     );
   }
 
   return (
-    <section className="app-window" style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
+    <section className={`app-window${win.maximized ? ' is-maximized' : ''}`} style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
       <div className="app-window__titlebar" {...dragHandlers}>
         <button type="button" className="app-window__close" aria-label={`Close ${win.title}`} onClick={onClose} />
         <h2 className="app-window__title">{win.title}</h2>
@@ -112,7 +115,7 @@ export function AppWindowView({ win, ownerName, onFocus, onMove, onResize, onClo
         placeholder={`${ownerName}'s ${win.title.toLowerCase()} notes…`}
         onChange={(e) => onText(e.target.value)}
       />
-      {onResize && <ResizeHandles win={win} min={{ w: 320, h: 200 }} onResize={onResize} />}
+      {resizable && onResize && <ResizeHandles win={win} min={{ w: 320, h: 200 }} onResize={onResize} />}
     </section>
   );
 }

@@ -45,11 +45,12 @@ export function Desktop({ entering: enteringProp = false, returningFromSession =
 
   if (!owner) return null;
   const openApps = new Set(shownWindows.map((w) => w.appId));
+  const fullScreen = shownWindows.some((w) => w.maximized);
 
   const content = (
     <>
       <Wallpaper account={owner} />
-      <div className={entering ? 'desktop__layer desktop__layer--enter' : 'desktop__layer'}>
+      <div className={`${entering ? 'desktop__layer desktop__layer--enter' : 'desktop__layer'}${fullScreen ? ' is-fullscreen' : ''}`}>
         <StatusBar ref={powerRef} accountId={owner.id} background={background} onPower={() => os.openSessionScreen()} />
         <div className="desktop__windows">
           {shownWindows.map((w) => (
@@ -60,11 +61,14 @@ export function Desktop({ entering: enteringProp = false, returningFromSession =
               onFocus={() => os.focusWindow(w.id)}
               onMove={(x, y) => os.moveWindow(w.id, x, y)}
               onResize={(f) => os.resizeWindow(w.id, f)}
+              onMaximize={() => os.toggleMaximize(w.id)}
               onClose={() => os.closeWindow(w.id)}
               onText={(t) => os.setWindowText(w.id, t)}
             />
           ))}
         </div>
+        {/* In full screen the Dock hides; it comes back when the pointer reaches the bottom edge. */}
+        {fullScreen && <div className="dock-reveal" aria-hidden="true" />}
         <Dock openApps={openApps} onOpen={(app) => os.openApp(app)} />
         {!background && <LiveNotifications />}
         {!background && <NotificationTrayHost />}
