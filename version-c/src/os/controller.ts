@@ -604,6 +604,11 @@ export class OSController {
     this.updateWindow(id, { x, y });
   }
 
+  /** A new frame from dragging an edge or corner. */
+  resizeWindow(id: string, frame: { x: number; y: number; width: number; height: number }) {
+    this.updateWindow(id, frame);
+  }
+
   setWindowText(id: string, text: string) {
     this.updateWindow(id, { text });
   }

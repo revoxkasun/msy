@@ -2700,3 +2700,82 @@ button.account-tile:hover {
     animation-duration: 1ms;
   }
 }
+
+/* ---------------- window resizing ---------------- */
+
+/* Edges and corners: drag to resize. */
+.app-window__resize {
+  position: absolute;
+  z-index: 40;
+  touch-action: none;
+}
+
+.app-window__resize--n,
+.app-window__resize--s {
+  left: 14px;
+  right: 14px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.app-window__resize--n {
+  top: -4px;
+}
+
+.app-window__resize--s {
+  bottom: -4px;
+}
+
+.app-window__resize--e,
+.app-window__resize--w {
+  top: 14px;
+  bottom: 14px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.app-window__resize--e {
+  right: -4px;
+}
+
+.app-window__resize--w {
+  left: -4px;
+}
+
+.app-window__resize--ne,
+.app-window__resize--nw,
+.app-window__resize--se,
+.app-window__resize--sw {
+  width: 16px;
+  height: 16px;
+}
+
+.app-window__resize--ne {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+
+.app-window__resize--sw {
+  bottom: -4px;
+  left: -4px;
+  cursor: nesw-resize;
+}
+
+.app-window__resize--nw {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+
+.app-window__resize--se {
+  right: -4px;
+  bottom: -4px;
+  cursor: nwse-resize;
+}
+
+/* While resizing, nothing else picks up the pointer or selects text. */
+body.is-resizing,
+body.is-resizing * {
+  user-select: none !important;
+}

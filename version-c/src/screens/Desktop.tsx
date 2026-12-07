@@ -59,6 +59,7 @@ export function Desktop({ entering: enteringProp = false, returningFromSession =
               ownerName={owner.firstName}
               onFocus={() => os.focusWindow(w.id)}
               onMove={(x, y) => os.moveWindow(w.id, x, y)}
+              onResize={(f) => os.resizeWindow(w.id, f)}
               onClose={() => os.closeWindow(w.id)}
               onText={(t) => os.setWindowText(w.id, t)}
             />

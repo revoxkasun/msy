@@ -37,6 +37,8 @@ describe('switching accounts', () => {
     const [mail] = os.getState().windows;
     os.setWindowText(mail.id, 'Daniel private draft');
     os.moveWindow(mail.id, 300, 222);
+    os.resizeWindow(mail.id, { x: 300, y: 222, width: 640, height: 420 });
+    expect(os.getState().windows[0]).toMatchObject({ width: 640, height: 420 });
     const aWindows = os.getState().windows;
 
     os.openSessionScreen();

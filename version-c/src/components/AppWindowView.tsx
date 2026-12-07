@@ -7,8 +7,64 @@ interface Props {
   ownerName: string;
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
+  onResize?: (frame: Frame) => void;
   onClose: () => void;
   onText: (text: string) => void;
+}
+
+type Frame = { x: number; y: number; width: number; height: number };
+type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
+/** Below the Status Bar. */
+const TOP = 48;
+
+/** Handles on every edge and corner that resize a window, down to a smallest size. */
+function ResizeHandles({ win, min, onResize }: { win: AppWindow; min: { w: number; h: number }; onResize: (f: Frame) => void }) {
+  const start = useRef<{ edge: Edge; px: number; py: number; f: Frame } | null>(null);
+  const move = (e: PointerEvent<HTMLElement>) => {
+    const s = start.current;
+    if (!s) return;
+    const dx = e.clientX - s.px;
+    const dy = e.clientY - s.py;
+    let { x, y, width, height } = s.f;
+    const right = x + width;
+    const bottom = y + height;
+    if (s.edge.includes('e')) width = Math.max(min.w, Math.min(s.f.width + dx, window.innerWidth - x));
+    if (s.edge.includes('s')) height = Math.max(min.h, Math.min(s.f.height + dy, window.innerHeight - y));
+    if (s.edge.includes('w')) {
+      x = Math.max(0, Math.min(s.f.x + dx, right - min.w));
+      width = right - x;
+    }
+    if (s.edge.includes('n')) {
+      y = Math.max(TOP, Math.min(s.f.y + dy, bottom - min.h));
+      height = bottom - y;
+    }
+    onResize({ x, y, width, height });
+  };
+  const end = () => {
+    start.current = null;
+    document.body.classList.remove('is-resizing');
+  };
+  return (
+    <>
+      {EDGES.map((edge) => (
+        <span
+          key={edge}
+          className={`app-window__resize app-window__resize--${edge}`}
+          aria-hidden="true"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            start.current = { edge, px: e.clientX, py: e.clientY, f: { x: win.x, y: win.y, width: win.width, height: win.height } };
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            document.body.classList.add('is-resizing');
+          }}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+        />
+      ))}
+    </>
+  );
 }
 
 /** Pointer handlers that drag a window by the element they are spread on. */
@@ -29,7 +85,7 @@ export function useWindowDrag(win: AppWindow, onMove: (x: number, y: number) => 
   };
 }
 
-export function AppWindowView({ win, ownerName, onFocus, onMove, onClose, onText }: Props) {
+export function AppWindowView({ win, ownerName, onFocus, onMove, onResize, onClose, onText }: Props) {
   const dragHandlers = useWindowDrag(win, onMove);
   const frame = { left: win.x, top: win.y, width: win.width, height: win.height, zIndex: 10 + win.z };
 
@@ -37,6 +93,7 @@ export function AppWindowView({ win, ownerName, onFocus, onMove, onClose, onText
     return (
       <section className="app-window app-window--patients" style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
         <PatientsApp dragHandlers={dragHandlers} onClose={onClose} />
+        {onResize && <ResizeHandles win={win} min={{ w: 760, h: 480 }} onResize={onResize} />}
       </section>
     );
   }
@@ -55,6 +112,7 @@ export function AppWindowView({ win, ownerName, onFocus, onMove, onClose, onText
         placeholder={`${ownerName}'s ${win.title.toLowerCase()} notes…`}
         onChange={(e) => onText(e.target.value)}
       />
+      {onResize && <ResizeHandles win={win} min={{ w: 320, h: 200 }} onResize={onResize} />}
     </section>
   );
 }
