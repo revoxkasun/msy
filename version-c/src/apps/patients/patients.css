@@ -1007,6 +1007,9 @@
 .pt-shell {
   position: relative;
   height: 100%;
+  /* No text selection highlight across the app; fields are the exception (below). */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* Cara: full height, beside the window's right edge, sliding out from behind it. */
@@ -3129,8 +3132,9 @@ button.pt-crumb:hover {
   }
 }
 
-/* A record's cards on the canvas: their text can be selected and copied. */
-.pt-detail {
+/* Only text you are typing can be selected: fields keep selection, the cards around them don't. */
+.pt-shell input,
+.pt-shell textarea {
   user-select: text;
   -webkit-user-select: text;
 }
