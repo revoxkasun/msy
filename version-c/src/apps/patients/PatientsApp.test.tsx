@@ -436,29 +436,38 @@ describe('Patients app', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('double-clicking the canvas adds a touchpoint, an episode, or to a record section', async () => {
+  it('double-clicking the canvas adds a touchpoint or an episode with a short form, or to a record section', async () => {
     const { user } = setup();
     const canvas = () => screen.getByRole('region', { name: 'Amara Perera canvas' });
     expect(screen.getByText('Double-click the canvas to add')).toBeInTheDocument();
 
-    // A touchpoint: no episode is open, so pick one.
+    // A touchpoint: pick a type, keep the suggested title, choose when and the episode.
     await user.dblClick(canvas());
-    let menu = screen.getByRole('menu', { name: 'Add to canvas' });
-    await user.click(within(menu).getByRole('menuitem', { name: /^Touchpoint/ }));
-    await user.click(within(screen.getByRole('menu', { name: 'Add a touchpoint to' })).getByRole('menuitem', { name: 'Type 2 diabetes' }));
-    expect(screen.getByRole('group', { name: 'New appointment details' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Appointment: New appointment. Open' })).toHaveAttribute('aria-expanded', 'true');
+    await user.click(within(screen.getByRole('menu', { name: 'Add to canvas' })).getByRole('menuitem', { name: /^Touchpoint/ }));
+    const tpForm = within(screen.getByRole('menu', { name: 'New touchpoint' }));
+    await user.click(tpForm.getByRole('radio', { name: 'Call' }));
+    expect(tpForm.getByRole('textbox', { name: 'Title' })).toHaveAttribute('placeholder', 'Follow-up call');
+    await user.click(tpForm.getByRole('radio', { name: 'Today' }));
+    await user.selectOptions(tpForm.getByRole('combobox', { name: 'Episode' }), 'Type 2 diabetes');
+    await user.click(tpForm.getByRole('button', { name: 'Add touchpoint' }));
+    // It lands on the canvas, in its episode, glowing; no cards open.
+    const added = screen.getByRole('button', { name: 'Phone call: Follow-up call. Open' });
+    expect(added).toHaveClass('is-new');
+    expect(eoc(/^Type 2 diabetes/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('group', { name: /details$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Follow-up call added to Type 2 diabetes');
 
-    // With an episode open, a touchpoint goes straight into it.
-    await user.click(screen.getByRole('button', { name: 'Back to overview' }));
+    // An episode: a name, an area (which picks a lead), done.
     await user.dblClick(canvas());
-    menu = screen.getByRole('menu', { name: 'Add to canvas' });
-    expect(within(menu).getByRole('menuitem', { name: /^Touchpoint in Type 2 diabetes/ })).toBeInTheDocument();
-
-    // An episode: added first, its cards open beside it.
-    await user.click(within(menu).getByRole('menuitem', { name: 'Episode of care' }));
-    expect(screen.getByRole('group', { name: 'New episode of care details' })).toBeInTheDocument();
-    expect(eoc(/^New episode of care/)).toHaveClass('is-open');
+    await user.click(screen.getByRole('menuitem', { name: /^Episode of care/ }));
+    const eocForm = within(screen.getByRole('menu', { name: 'New episode of care' }));
+    expect(eocForm.getByRole('button', { name: 'Create episode' })).toBeDisabled();
+    await user.type(eocForm.getByRole('textbox', { name: 'Episode name' }), 'Asthma review');
+    await user.click(eocForm.getByRole('radio', { name: 'Respiratory' }));
+    expect(eocForm.getByRole('combobox', { name: 'Lead' })).toHaveValue('james');
+    await user.click(eocForm.getByRole('button', { name: 'Create episode' }));
+    expect(eoc(/^Asthma review/)).toHaveClass('is-new');
+    expect(eoc(/^Asthma review/)).toHaveAccessibleName(expect.stringMatching(/active episode of care/));
 
     // A note: the record opens with the Notes form ready.
     await user.dblClick(canvas());
@@ -468,8 +477,11 @@ describe('Patients app', () => {
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('Prefers mornings')).toBeInTheDocument();
 
-    // Esc closes the menu.
+    // Esc steps back out of a form, then closes the menu.
     await user.dblClick(canvas());
+    await user.click(screen.getByRole('menuitem', { name: /^Episode of care/ }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('menu', { name: 'Add to canvas' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu', { name: 'Add to canvas' })).not.toBeInTheDocument();
   });

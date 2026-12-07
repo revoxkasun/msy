@@ -3242,3 +3242,104 @@ button.pt-crumb:hover {
 .app-window--patients.is-maximized .pt-app {
   border-radius: 0;
 }
+
+/* ---------------- quick add forms (double-click) ---------------- */
+
+.pt-add-menu:has(.pt-quick) {
+  width: 308px;
+}
+
+.pt-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 6px 6px;
+}
+
+.pt-quick__chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.pt-quick__chips--inline {
+  display: flex;
+  flex: 1;
+}
+
+.pt-quick__chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.04);
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.pt-quick__chip--tile {
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 4px 8px;
+  font-size: 12px;
+}
+
+.pt-quick__chip:hover {
+  background: rgba(0, 0, 0, 0.07);
+}
+
+.pt-quick__chip.is-on {
+  color: var(--pt-blue);
+  background: rgba(0, 144, 255, 0.1);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 144, 255, 0.55);
+}
+
+.pt-quick__chips--inline .pt-quick__chip {
+  flex: 1;
+  padding: 6px 4px;
+  white-space: nowrap;
+}
+
+.pt-quick__input,
+.pt-quick__select {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13.5px;
+  color: rgba(0, 0, 0, 0.85);
+  background: #fff;
+}
+
+.pt-quick__input:focus,
+.pt-quick__select:focus {
+  outline: none;
+  border-color: var(--pt-blue);
+  box-shadow: 0 0 0 3px rgba(0, 144, 255, 0.18);
+}
+
+.pt-quick__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pt-quick__label {
+  flex: none;
+  width: 54px;
+  font-size: 12px;
+  color: var(--pt-faint);
+}
+
+.pt-quick__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}

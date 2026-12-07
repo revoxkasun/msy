@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { money, needsYou, patientNeedsYou, SPECIALTY_LABEL, touchpointCount, type EOC, type Patient, type Person, type Specialty, type Touchpoint, type TouchpointKind } from './data';
+import { money, needsYou, patientNeedsYou, PEOPLE, SPECIALTY_LABEL, touchpointCount, type EOC, type Patient, type Person, type Specialty, type Touchpoint, type TouchpointKind } from './data';
 import { totals, type RecordDoc } from './records';
 import type { Draft } from './minion';
 import { moveFocus } from './Menu';
@@ -45,7 +45,24 @@ const DETAIL = { x: TP_COL.x + TP_COL.w + 64, w: 980 };
 const DETAIL_NEAR = EOC_COL.x + EOC_COL.w + 64;
 
 /** What a double-click on the empty canvas can add. */
-export type CanvasAdd = { kind: 'tp'; eocId: string } | { kind: 'eoc' } | { kind: 'section'; id: string };
+export type CanvasAdd =
+  | { kind: 'tp'; eocId: string; tpKind: TouchpointKind; title: string; when: string }
+  | { kind: 'eoc'; title: string; specialty: Specialty; leadId: string }
+  | { kind: 'section'; id: string };
+
+/** Touchpoint types offered when adding one by hand, with the title used if none is typed. */
+const QUICK_KINDS: { kind: TouchpointKind; label: string; title: string }[] = [
+  { kind: 'visit', label: 'Appointment', title: 'Follow-up appointment' },
+  { kind: 'call', label: 'Call', title: 'Follow-up call' },
+  { kind: 'message', label: 'Message', title: 'Message to patient' },
+  { kind: 'lab', label: 'Lab test', title: 'Blood test' },
+  { kind: 'imaging', label: 'Imaging', title: 'Imaging request' },
+  { kind: 'medication', label: 'Medication', title: 'Medication review' },
+];
+const QUICK_WHEN = ['Today', 'Tomorrow', 'Next week'];
+const SPECIALTIES: Specialty[] = ['acute', 'cardiology', 'endocrinology', 'respiratory', 'orthopaedics'];
+/** Who usually leads an episode in each area. */
+const DEFAULT_LEAD: Record<Specialty, keyof typeof PEOPLE> = { acute: 'nadia', cardiology: 'nadia', endocrinology: 'arjun', respiratory: 'james', orthopaedics: 'sofia' };
 
 /** Sections of the person's record that take new items. */
 const ADD_SECTIONS: { id: string; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
@@ -58,11 +75,23 @@ const ADD_SECTIONS: { id: string; label: string; Icon: (p: { size?: number }) =>
 
 /** The menu a double-click opens, where it was clicked. */
 function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: number; eocs: EOC[]; selected: EOC | null; onPick: (a: CanvasAdd) => void; onClose: () => void }) {
-  const [page, setPage] = useState<'root' | 'eoc'>('root');
+  const [page, setPage] = useState<'root' | 'tp' | 'eoc'>('root');
   const ref = useRef<HTMLDivElement>(null);
+  // Touchpoint form.
+  const [tpKind, setTpKind] = useState<TouchpointKind>('visit');
+  const [tpTitle, setTpTitle] = useState('');
+  const [when, setWhen] = useState('Tomorrow');
+  const [eocId, setEocId] = useState(selected?.id ?? eocs.find((e) => e.status === 'active')?.id ?? eocs[0]?.id ?? '');
+  // Episode form.
+  const [eocTitle, setEocTitle] = useState('');
+  const [specialty, setSpecialty] = useState<Specialty>('acute');
+  const [leadId, setLeadId] = useState<string>(DEFAULT_LEAD.acute);
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
+    const el = ref.current;
+    if (!el) return;
+    (el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])'))?.focus();
   }, [page]);
+  const defaultTitle = QUICK_KINDS.find((k) => k.kind === tpKind)!.title;
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) onClose();
@@ -82,17 +111,17 @@ function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: numb
       ref={ref}
       className="pt-menu pt-add-menu"
       role="menu"
-      aria-label={page === 'root' ? 'Add to canvas' : 'Add a touchpoint to'}
+      aria-label={page === 'root' ? 'Add to canvas' : page === 'tp' ? 'New touchpoint' : 'New episode of care'}
       style={{ left: x, top: y }}
       onDoubleClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' || (e.key === 'ArrowLeft' && page === 'eoc')) {
+        if (e.key === 'Escape') {
           e.stopPropagation();
-          if (page === 'eoc') setPage('root');
+          if (page !== 'root') setPage('root');
           else onClose();
           return;
         }
-        moveFocus(e, onClose);
+        if (page === 'root') moveFocus(e, onClose);
       }}
     >
       {page === 'root' ? (
@@ -102,22 +131,121 @@ function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: numb
             'tp',
             'Touchpoint',
             <IconCalendar size={16} />,
-            () => (selected ? onPick({ kind: 'tp', eocId: selected.id }) : setPage('eoc')),
+            () => setPage('tp'),
             selected ? `in ${selected.title}` : eocs.length ? '›' : 'Add an episode first',
-            !selected && !eocs.length,
+            !eocs.length,
           )}
-          {item('eoc', 'Episode of care', <IconPulse size={16} />, () => onPick({ kind: 'eoc' }))}
+          {item('eoc', 'Episode of care', <IconPulse size={16} />, () => setPage('eoc'), '›')}
           <div className="pt-menu__divider" role="separator" />
           <div className="pt-menu__heading">To the record</div>
           {ADD_SECTIONS.map(({ id, label, Icon }) => item(id, label, <Icon size={16} />, () => onPick({ kind: 'section', id })))}
         </>
-      ) : (
-        <>
+      ) : page === 'tp' ? (
+        <form
+          className="pt-quick"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onPick({ kind: 'tp', eocId, tpKind, title: tpTitle.trim() || defaultTitle, when });
+          }}
+        >
           <button type="button" className="pt-menu__heading pt-menu__back" onClick={() => setPage('root')}>
-            ‹ Touchpoint in…
+            ‹ New touchpoint
           </button>
-          {eocs.map((e) => item(e.id, e.title, <IconCalendar size={16} />, () => onPick({ kind: 'tp', eocId: e.id }), e.status === 'closed' ? 'Closed' : undefined))}
-        </>
+          <div className="pt-quick__chips" role="radiogroup" aria-label="Type">
+            {QUICK_KINDS.map(({ kind, label }) => {
+              const Icon = KIND_ICON[kind];
+              return (
+                <button key={kind} type="button" role="radio" aria-checked={tpKind === kind} className={`pt-quick__chip pt-quick__chip--tile${tpKind === kind ? ' is-on' : ''}`} onClick={() => setTpKind(kind)}>
+                  <Icon size={16} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <input className="pt-quick__input" aria-label="Title" placeholder={defaultTitle} value={tpTitle} onChange={(e) => setTpTitle(e.target.value)} data-autofocus />
+          <div className="pt-quick__row">
+            <span className="pt-quick__label">When</span>
+            <div className="pt-quick__chips pt-quick__chips--inline" role="radiogroup" aria-label="When">
+              {QUICK_WHEN.map((w) => (
+                <button key={w} type="button" role="radio" aria-checked={when === w} className={`pt-quick__chip${when === w ? ' is-on' : ''}`} onClick={() => setWhen(w)}>
+                  {w}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="pt-quick__row">
+            <span className="pt-quick__label">Episode</span>
+            <select className="pt-quick__select" aria-label="Episode" value={eocId} onChange={(e) => setEocId(e.target.value)}>
+              {eocs.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.title}
+                  {e.status === 'closed' ? ' (closed)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pt-quick__actions">
+            <button type="button" className="pt-button pt-button--small" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="pt-button pt-button--small pt-button--primary">
+              Add touchpoint
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form
+          className="pt-quick"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!eocTitle.trim()) return;
+            onPick({ kind: 'eoc', title: eocTitle.trim(), specialty, leadId });
+          }}
+        >
+          <button type="button" className="pt-menu__heading pt-menu__back" onClick={() => setPage('root')}>
+            ‹ New episode of care
+          </button>
+          <input className="pt-quick__input" aria-label="Episode name" placeholder="e.g. Asthma review" value={eocTitle} onChange={(e) => setEocTitle(e.target.value)} data-autofocus required />
+          <div className="pt-quick__chips" role="radiogroup" aria-label="Area">
+            {SPECIALTIES.map((sp) => {
+              const Icon = SPECIALTY_ICON[sp];
+              return (
+                <button
+                  key={sp}
+                  type="button"
+                  role="radio"
+                  aria-checked={specialty === sp}
+                  className={`pt-quick__chip pt-quick__chip--tile${specialty === sp ? ' is-on' : ''}`}
+                  onClick={() => {
+                    setSpecialty(sp);
+                    setLeadId(DEFAULT_LEAD[sp]);
+                  }}
+                >
+                  <Icon size={16} />
+                  {SPECIALTY_LABEL[sp]}
+                </button>
+              );
+            })}
+          </div>
+          <label className="pt-quick__row">
+            <span className="pt-quick__label">Lead</span>
+            <select className="pt-quick__select" aria-label="Lead" value={leadId} onChange={(e) => setLeadId(e.target.value)}>
+              {Object.values(PEOPLE).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pt-quick__actions">
+            <button type="button" className="pt-button pt-button--small" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="pt-button pt-button--small pt-button--primary" disabled={!eocTitle.trim()}>
+              Create episode
+            </button>
+          </div>
+        </form>
       )}
     </div>
   );
@@ -367,7 +495,7 @@ function SummaryNode({ patient, doc, y, scanning, open, onOpen }: { patient: Pat
   );
 }
 
-function EOCNode({ eoc, x, y, selected, open, scanning, onSelect, onOpen }: { eoc: EOC; x: number; y: number; selected: boolean; open?: boolean; scanning: boolean; onSelect: () => void; onOpen: () => void }) {
+function EOCNode({ eoc, x, y, selected, glow, open, scanning, onSelect, onOpen }: { eoc: EOC; x: number; y: number; selected: boolean; glow?: boolean; open?: boolean; scanning: boolean; onSelect: () => void; onOpen: () => void }) {
   const waiting = needsYou(eoc);
   const scheduled = eoc.touchpoints.filter((t) => t.status === 'scheduled').length;
   const Icon = SPECIALTY_ICON[eoc.specialty];
@@ -375,7 +503,7 @@ function EOCNode({ eoc, x, y, selected, open, scanning, onSelect, onOpen }: { eo
     <>
     <button
       type="button"
-      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}`}
+      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}${glow ? ' is-new' : ''}`}
       style={{ left: x, top: y, width: EOC_COL.w, height: EOC_COL.h }}
       aria-pressed={selected}
       aria-label={`${eoc.title}, ${eoc.status === 'active' ? 'active' : 'closed'} episode of care${waiting ? `, ${waiting} needs you` : ''}. Show touchpoints`}
@@ -403,7 +531,7 @@ function EOCNode({ eoc, x, y, selected, open, scanning, onSelect, onOpen }: { eo
       <span className="pt-node__footer">
         <span className={`pt-node__meta${waiting ? ' is-alert' : ''}`}>
           {waiting ? <IconAlertCircle size={15} /> : scheduled ? <IconClock size={15} /> : <IconCheck size={15} />}
-          {waiting ? `${waiting} needs you` : scheduled ? `${scheduled} scheduled` : `All ${eoc.touchpoints.length} done`}
+          {waiting ? `${waiting} needs you` : scheduled ? `${scheduled} scheduled` : eoc.touchpoints.length ? `All ${eoc.touchpoints.length} done` : 'No touchpoints yet'}
         </span>
         <span className="pt-node__stats">
           <b>{eoc.touchpoints.length}</b> touchpoints · {eoc.since}
@@ -689,7 +817,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
         if (!onAdd || (e.target as HTMLElement).closest('.pt-node, .pt-node-open, .pt-zoom, .pt-detail, .pt-canvas-back, .pt-add-menu')) return;
         const r = viewport.current!.getBoundingClientRect();
         // Keep it inside the canvas.
-        setAddAt({ x: Math.max(8, Math.min(e.clientX - r.left, room - 248)), y: Math.max(8, Math.min(e.clientY - r.top, size.h - 340)) });
+        setAddAt({ x: Math.max(8, Math.min(e.clientX - r.left, room - 316)), y: Math.max(8, Math.min(e.clientY - r.top, size.h - 400)) });
       }}
       onPointerDown={(e) => {
         if ((e.target as HTMLElement).closest('.pt-node, .pt-node-open, .pt-zoom, .pt-detail, .pt-canvas-back, .pt-add-menu')) return;
@@ -756,7 +884,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
         <SummaryNode patient={patient} doc={profile} y={L.summaryY} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} />
 
         {L.eocs.map(({ eoc, x, y }) => (
-          <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
+          <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
         ))}
         {patient.eocs.length === 0 && (
           <div className="pt-node pt-node--placeholder" style={{ left: EOC_COL.x, top: L.eocY, width: EOC_COL.w, height: EOC_COL.h }}>

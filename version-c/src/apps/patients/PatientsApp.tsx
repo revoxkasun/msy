@@ -450,26 +450,35 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   const addFromCanvas = (a: CanvasAdd) => {
     if (!patient) return;
     if (a.kind === 'section') return openRecord({ kind: 'patient', focus: a.id, add: Date.now() });
+    // Touchpoints and episodes land on the canvas, with a glow; click them for their cards.
+    const glow = (id: string) => {
+      setCaraGlow(id);
+      later(() => setCaraGlow((g) => (g === id ? null : g)), 2600);
+    };
+    setInline(null);
     if (a.kind === 'tp') {
       const eoc = patient.eocs.find((e) => e.id === a.eocId);
       if (!eoc) return;
-      const t: Touchpoint = { id: `t-new-${newId()}`, kind: 'visit', title: 'New appointment', detail: 'Add the reason for the visit', status: 'scheduled', when: today(), by: eoc.lead };
+      const t: Touchpoint = { id: `t-new-${newId()}`, kind: a.tpKind, title: a.title, detail: `${a.when}, added by you`, status: 'scheduled', when: a.when, by: eoc.lead };
       updateEoc(patient.id, eoc.id, { touchpoints: [...eoc.touchpoints, t] });
-      return openRecord({ kind: 'tp', eocId: eoc.id, tpId: t.id });
+      setOpenEoc((o) => ({ ...o, [patient.id]: eoc.id }));
+      glow(t.id);
+      return showToast(`${a.title} added to ${eoc.title}`);
     }
-    const lead = patient.eocs.find((e) => e.status === 'active')?.lead ?? patient.careTeam[0] ?? Object.values(PEOPLE)[0];
     const e: EOC = {
       id: `e-new-${newId()}`,
-      title: 'New episode of care',
-      specialty: 'acute',
-      lead,
+      title: a.title,
+      specialty: a.specialty,
+      lead: PEOPLE[a.leadId as keyof typeof PEOPLE] ?? PEOPLE.nadia,
       status: 'active',
-      summary: 'Add the reason for this episode',
+      summary: `Opened ${today()}`,
       since: new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
       touchpoints: [],
     };
     update(patient.id, (p) => ({ eocs: [e, ...p.eocs] }));
-    openRecord({ kind: 'eoc', eocId: e.id });
+    setOpenEoc((o) => ({ ...o, [patient.id]: '' }));
+    glow(e.id);
+    showToast(`${a.title} created`);
   };
 
   /** What Cara does on the open patient's canvas. */
