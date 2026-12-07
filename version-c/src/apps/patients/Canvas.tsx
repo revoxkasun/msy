@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { money, needsYou, patientNeedsYou, SPECIALTY_LABEL, touchpointCount, type EOC, type Patient, type Person, type Specialty, type Touchpoint, type TouchpointKind } from './data';
 import { totals, type RecordDoc } from './records';
 import type { Draft } from './minion';
+import { moveFocus } from './Menu';
 import {
   IconAlertCircle,
   IconArrow,
@@ -20,7 +21,9 @@ import {
   IconNote,
   IconPhone,
   IconPill,
+  IconPin,
   IconPlus,
+  IconPulse,
   IconScalpel,
   IconScan,
   IconShield,
@@ -40,6 +43,85 @@ const GAP = 12;
 const DETAIL = { x: TP_COL.x + TP_COL.w + 64, w: 980 };
 /** Where the cards go when they belong to the summary or an episode: right of the episodes. */
 const DETAIL_NEAR = EOC_COL.x + EOC_COL.w + 64;
+
+/** What a double-click on the empty canvas can add. */
+export type CanvasAdd = { kind: 'tp'; eocId: string } | { kind: 'eoc' } | { kind: 'section'; id: string };
+
+/** Sections of the person's record that take new items. */
+const ADD_SECTIONS: { id: string; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
+  { id: 'notes', label: 'Note', Icon: IconNote },
+  { id: 'scripts', label: 'Script', Icon: IconPill },
+  { id: 'covers', label: 'Cover', Icon: IconShield },
+  { id: 'contacts', label: 'Contact', Icon: IconUsers },
+  { id: 'addresses', label: 'Address', Icon: IconPin },
+];
+
+/** The menu a double-click opens, where it was clicked. */
+function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: number; eocs: EOC[]; selected: EOC | null; onPick: (a: CanvasAdd) => void; onClose: () => void }) {
+  const [page, setPage] = useState<'root' | 'eoc'>('root');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
+  }, [page]);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('pointerdown', down, true);
+    return () => document.removeEventListener('pointerdown', down, true);
+  }, [onClose]);
+  const item = (key: string, label: string, icon: ReactNode, onSelect: () => void, hint?: string, disabled?: boolean) => (
+    <button key={key} type="button" role="menuitem" tabIndex={-1} aria-disabled={disabled || undefined} className="pt-menu__item" onClick={() => !disabled && onSelect()}>
+      <span className="pt-menu__icon">{icon}</span>
+      <span className="pt-menu__label">{label}</span>
+      {hint && <span className="pt-menu__hint">{hint}</span>}
+    </button>
+  );
+  return (
+    <div
+      ref={ref}
+      className="pt-menu pt-add-menu"
+      role="menu"
+      aria-label={page === 'root' ? 'Add to canvas' : 'Add a touchpoint to'}
+      style={{ left: x, top: y }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' || (e.key === 'ArrowLeft' && page === 'eoc')) {
+          e.stopPropagation();
+          if (page === 'eoc') setPage('root');
+          else onClose();
+          return;
+        }
+        moveFocus(e, onClose);
+      }}
+    >
+      {page === 'root' ? (
+        <>
+          <div className="pt-menu__heading">Add</div>
+          {item(
+            'tp',
+            'Touchpoint',
+            <IconCalendar size={16} />,
+            () => (selected ? onPick({ kind: 'tp', eocId: selected.id }) : setPage('eoc')),
+            selected ? `in ${selected.title}` : eocs.length ? '›' : 'Add an episode first',
+            !selected && !eocs.length,
+          )}
+          {item('eoc', 'Episode of care', <IconPulse size={16} />, () => onPick({ kind: 'eoc' }))}
+          <div className="pt-menu__divider" role="separator" />
+          <div className="pt-menu__heading">To the record</div>
+          {ADD_SECTIONS.map(({ id, label, Icon }) => item(id, label, <Icon size={16} />, () => onPick({ kind: 'section', id })))}
+        </>
+      ) : (
+        <>
+          <button type="button" className="pt-menu__heading pt-menu__back" onClick={() => setPage('root')}>
+            ‹ Touchpoint in…
+          </button>
+          {eocs.map((e) => item(e.id, e.title, <IconCalendar size={16} />, () => onPick({ kind: 'tp', eocId: e.id }), e.status === 'closed' ? 'Closed' : undefined))}
+        </>
+      )}
+    </div>
+  );
+}
 
 /** What a detail frame belongs to: the person summary, an episode, or a touchpoint. */
 export type DetailAt = { kind: 'summary' } | { kind: 'eoc'; id: string } | { kind: 'tp'; id: string };
@@ -424,6 +506,8 @@ interface CanvasProps {
   detail?: { key: string; at: DetailAt; title: string; node: ReactNode } | null;
   /** Back to the overview. */
   onCloseDetail?: () => void;
+  /** Add from a double-click on the empty canvas. Unset: nothing can be added (shared cards). */
+  onAdd?: (what: CanvasAdd) => void;
 }
 
 /**
@@ -431,7 +515,11 @@ interface CanvasProps {
  * Episode of Care, and the chosen episode's touchpoints. Drag the empty space
  * to pan; scroll to pan, ⌘/Ctrl + scroll or the controls to zoom.
  */
-export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail }: CanvasProps) {
+export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd }: CanvasProps) {
+  const [addAt, setAddAt] = useState<{ x: number; y: number } | null>(null);
+  const closeAdd = useCallback(() => setAddAt(null), []);
+  // Another patient: the menu goes.
+  useEffect(() => setAddAt(null), [patient.id]);
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 988, h: 520 });
   const [view, setView] = useState<View>({ x: PAD, y: PAD, k: 1 });
@@ -585,8 +673,15 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
       role="region"
       aria-label={`${patient.name} canvas`}
       style={{ backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
+      onDoubleClick={(e) => {
+        // Double-click the empty canvas: a menu to add a touchpoint, an episode or to a record section.
+        if (!onAdd || (e.target as HTMLElement).closest('.pt-node, .pt-node-open, .pt-zoom, .pt-detail, .pt-canvas-back, .pt-add-menu')) return;
+        const r = viewport.current!.getBoundingClientRect();
+        // Keep it inside the canvas.
+        setAddAt({ x: Math.max(8, Math.min(e.clientX - r.left, room - 248)), y: Math.max(8, Math.min(e.clientY - r.top, size.h - 340)) });
+      }}
       onPointerDown={(e) => {
-        if ((e.target as HTMLElement).closest('.pt-node, .pt-node-open, .pt-zoom, .pt-detail, .pt-canvas-back')) return;
+        if ((e.target as HTMLElement).closest('.pt-node, .pt-node-open, .pt-zoom, .pt-detail, .pt-canvas-back, .pt-add-menu')) return;
         setGlide(false);
         pan.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
         e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -671,6 +766,22 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           </div>
         )}
       </div>
+
+      {addAt && onAdd && (
+        <AddMenu
+          key={`${addAt.x},${addAt.y}`}
+          x={addAt.x}
+          y={addAt.y}
+          eocs={patient.eocs}
+          selected={selected}
+          onClose={closeAdd}
+          onPick={(a) => {
+            setAddAt(null);
+            onAdd(a);
+          }}
+        />
+      )}
+      {onAdd && !frame && !addAt && <p className="pt-canvas-hint">Double-click the canvas to add</p>}
 
       {frame && (
         <button type="button" className="pt-canvas-back" onClick={onCloseDetail}>

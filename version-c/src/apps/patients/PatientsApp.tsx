@@ -1,9 +1,9 @@
 import './patients.css';
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { useNow } from '../../components/useNow';
-import { PatientCanvas } from './Canvas';
-import { isMine, refreshedLabel, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile } from './data';
-import { eocDoc, patientDoc, recordKey, tpDoc, type RecordDoc, type RecordRef } from './records';
+import { PatientCanvas, type CanvasAdd } from './Canvas';
+import { isMine, refreshedLabel, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
+import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
 import { MinionPanel, type CaraCanvas } from './Minion';
 import type { Draft } from './minion';
@@ -443,6 +443,32 @@ export function PatientsApp({ dragHandlers, onClose }: Props) {
     if (r && patient) setOpenEoc((o) => ({ ...o, [patient.id]: r.kind === 'tp' ? r.eocId : '' }));
     setInline(r);
   };
+  /** Added from a double-click on the canvas: it opens there, ready to fill in. */
+  const addFromCanvas = (a: CanvasAdd) => {
+    if (!patient) return;
+    if (a.kind === 'section') return openRecord({ kind: 'patient', focus: a.id, add: Date.now() });
+    if (a.kind === 'tp') {
+      const eoc = patient.eocs.find((e) => e.id === a.eocId);
+      if (!eoc) return;
+      const t: Touchpoint = { id: `t-new-${newId()}`, kind: 'visit', title: 'New appointment', detail: 'Add the reason for the visit', status: 'scheduled', when: today(), by: eoc.lead };
+      updateEoc(patient.id, eoc.id, { touchpoints: [...eoc.touchpoints, t] });
+      return openRecord({ kind: 'tp', eocId: eoc.id, tpId: t.id });
+    }
+    const lead = patient.eocs.find((e) => e.status === 'active')?.lead ?? patient.careTeam[0] ?? Object.values(PEOPLE)[0];
+    const e: EOC = {
+      id: `e-new-${newId()}`,
+      title: 'New episode of care',
+      specialty: 'acute',
+      lead,
+      status: 'active',
+      summary: 'Add the reason for this episode',
+      since: new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
+      touchpoints: [],
+    };
+    update(patient.id, (p) => ({ eocs: [e, ...p.eocs] }));
+    openRecord({ kind: 'eoc', eocId: e.id });
+  };
+
   /** What Cara does on the open patient's canvas. */
   const cara: CaraCanvas = {
     scan: setCaraScan,
@@ -634,6 +660,7 @@ export function PatientsApp({ dragHandlers, onClose }: Props) {
                 generating={minionOpen && caraWorking}
                 rightInset={minionOpen ? panelCover : 0}
                 onCloseDetail={() => setInline(null)}
+                onAdd={owned ? addFromCanvas : undefined}
                 detail={
                   inline && inlineDoc && inlineRef
                     ? {

@@ -4,7 +4,7 @@ import { IconCheck } from './icons';
 const ITEM_SELECTOR = '[role^="menuitem"]:not([aria-disabled="true"])';
 
 /** Up/Down/Home/End between the enabled items; Tab leaves (and closes) the menu. */
-function moveFocus(e: React.KeyboardEvent<HTMLElement>, onTabOut: () => void) {
+export function moveFocus(e: React.KeyboardEvent<HTMLElement>, onTabOut: () => void) {
   const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(ITEM_SELECTOR));
   if (e.key === 'Tab') return onTabOut();
   if (!items.length) return;

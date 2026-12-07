@@ -424,6 +424,52 @@ describe('Patients app', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('double-clicking the canvas adds a touchpoint, an episode, or to a record section', async () => {
+    const { user } = setup();
+    const canvas = () => screen.getByRole('region', { name: 'Amara Perera canvas' });
+    expect(screen.getByText('Double-click the canvas to add')).toBeInTheDocument();
+
+    // A touchpoint: no episode is open, so pick one.
+    await user.dblClick(canvas());
+    let menu = screen.getByRole('menu', { name: 'Add to canvas' });
+    await user.click(within(menu).getByRole('menuitem', { name: /^Touchpoint/ }));
+    await user.click(within(screen.getByRole('menu', { name: 'Add a touchpoint to' })).getByRole('menuitem', { name: 'Type 2 diabetes' }));
+    expect(screen.getByRole('group', { name: 'New appointment details' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Appointment: New appointment. Open' })).toHaveAttribute('aria-expanded', 'true');
+
+    // With an episode open, a touchpoint goes straight into it.
+    await user.click(screen.getByRole('button', { name: 'Back to overview' }));
+    await user.dblClick(canvas());
+    menu = screen.getByRole('menu', { name: 'Add to canvas' });
+    expect(within(menu).getByRole('menuitem', { name: /^Touchpoint in Type 2 diabetes/ })).toBeInTheDocument();
+
+    // An episode: added first, its cards open beside it.
+    await user.click(within(menu).getByRole('menuitem', { name: 'Episode of care' }));
+    expect(screen.getByRole('group', { name: 'New episode of care details' })).toBeInTheDocument();
+    expect(eoc(/^New episode of care/)).toHaveClass('is-open');
+
+    // A note: the record opens with the Notes form ready.
+    await user.dblClick(canvas());
+    await user.click(screen.getByRole('menuitem', { name: 'Note' }));
+    expect(screen.getByRole('group', { name: 'Amara Perera details' })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'New notes title' }), 'Prefers mornings');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('Prefers mornings')).toBeInTheDocument();
+
+    // Esc closes the menu.
+    await user.dblClick(canvas());
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Add to canvas' })).not.toBeInTheDocument();
+  });
+
+  it('shared cards have no double-click menu', async () => {
+    const { user } = setup();
+    await user.click(within(nav()).getByRole('button', { name: /^Oliver Grant/ }));
+    await user.dblClick(screen.getByRole('region', { name: 'Oliver Grant canvas' }));
+    expect(screen.queryByRole('menu', { name: 'Add to canvas' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Double-click the canvas to add')).not.toBeInTheDocument();
+  });
+
   it('the Care Minion chat answers questions', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /Cara, Care Minion/ }));

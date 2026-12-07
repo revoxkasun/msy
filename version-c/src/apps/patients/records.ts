@@ -65,7 +65,7 @@ export interface RecordDoc {
 
 export type RecordRef =
   /** The person: contact, covers, billing, notes and every episode. `focus` is the section to show first. */
-  | { kind: 'patient'; focus?: string }
+  | { kind: 'patient'; focus?: string; add?: number }
   | { kind: 'eoc'; eocId: string }
   | { kind: 'tp'; eocId: string; tpId: string };
 
@@ -189,16 +189,21 @@ function attachments(tp: Touchpoint): ListItem[] {
 
 const section = (id: string, title: string, kind: SectionKind, items: ListItem[], ago: number, now: number): Section => ({ id, title, kind, items, updatedAt: now - ago });
 
+/** An episode just added on the canvas: its cards start empty. */
+export const isNewEoc = (eoc: EOC) => eoc.id.startsWith('e-new-');
+
 export function eocDoc(patient: Patient, eoc: EOC, now = Date.now()): RecordDoc {
+  const fresh = isNewEoc(eoc);
+  const ago = (ms: number) => (fresh ? 0 : ms);
   const sections = [
-    section('details', 'Episode', 'details', [], 2 * DAY, now),
-    section('team', 'Care team', 'team', [], 7 * DAY, now),
-    section('summary', 'Summary', 'summary', [], 5 * MIN, now),
-    section('touchpoints', 'Touchpoints', 'touchpoints', [], 2 * DAY, now),
-    section('log', 'Activity log', 'log', eoc.touchpoints.map((t) => item(`Recorded ${t.title}`, `${eoc.title} · by ${t.by.short}`, t.when)), 0, now),
-    section('plan', 'Care plan', 'checklist', clone(PLAN[eoc.specialty]), 3 * DAY, now),
-    section('meds', 'Medications', 'list', clone(MEDS[eoc.specialty]), 14 * DAY, now),
-    section('notes', 'Notes', 'list', clone(NOTES[eoc.specialty]), DAY, now),
+    section('details', 'Episode', 'details', [], ago(2 * DAY), now),
+    section('team', 'Care team', 'team', [], ago(7 * DAY), now),
+    section('summary', 'Summary', 'summary', [], ago(5 * MIN), now),
+    section('touchpoints', 'Touchpoints', 'touchpoints', [], ago(2 * DAY), now),
+    section('log', 'Activity log', 'log', fresh ? [item('Opened this episode', 'From the patient canvas', 'Just now')] : eoc.touchpoints.map((t) => item(`Recorded ${t.title}`, `${eoc.title} · by ${t.by.short}`, t.when)), 0, now),
+    section('plan', 'Care plan', 'checklist', fresh ? [] : clone(PLAN[eoc.specialty]), ago(3 * DAY), now),
+    section('meds', 'Medications', 'list', fresh ? [] : clone(MEDS[eoc.specialty]), ago(14 * DAY), now),
+    section('notes', 'Notes', 'list', fresh ? [] : clone(NOTES[eoc.specialty]), ago(DAY), now),
   ];
   const columns = [['details', 'team'], ['summary', 'touchpoints', 'log'], ['plan', 'meds', 'notes']];
   return {
@@ -244,10 +249,10 @@ export function patientDoc(patient: Patient, now = Date.now()): RecordDoc {
     touchpoints
       .filter(({ t }) => kinds.includes(t.kind))
       .map(({ e, t }) => ({ ...item(t.title, plain(t.detail), t.when, ...TP_TONE[t.status]), open: { kind: 'tp', eocId: e.id, tpId: t.id } as RecordRef }));
-  const active = patient.eocs.filter((e) => e.status === 'active');
+  const active = patient.eocs.filter((e) => e.status === 'active' && !isNewEoc(e));
   const scripts = [
     ...active.flatMap((e) => MEDS[e.specialty].filter((m) => m.tag !== 'Stopped').map((m) => item(m.title, m.detail, m.date, 'Active', 'green'))),
-    ...patient.eocs.filter((e) => e.status === 'closed').flatMap((e) => MEDS[e.specialty].map((m) => item(m.title, m.detail, m.date, 'Ended', 'grey'))),
+    ...patient.eocs.filter((e) => e.status === 'closed' && !isNewEoc(e)).flatMap((e) => MEDS[e.specialty].map((m) => item(m.title, m.detail, m.date, 'Ended', 'grey'))),
   ];
   const sections = [
     section('contact', 'Name & contact', 'contact', [], 30 * DAY, now),

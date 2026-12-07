@@ -182,6 +182,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   const [drag, setDrag] = useState<string | null>(null);
   const [hint, setHint] = useState<{ id: string; pos: 'before' | 'after' } | { col: number } | null>(null);
   const focus = record.kind === 'patient' ? record.focus : undefined;
+  const add = record.kind === 'patient' ? record.add : undefined;
   const [flash, setFlash] = useState<string | null>(null);
 
   // Another record: nothing is being edited there.
@@ -192,9 +193,11 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
     if (!focus) return;
     if (!doc.columns.flat().includes(focus) && doc.sections[focus]) onDoc((d) => ({ ...d, columns: d.columns.map((c, i) => (i === 0 ? [focus, ...c] : c)) }));
     setFlash(focus);
+    // Opened to add something there: its form opens too.
+    if (add && !readOnly && doc.sections[focus]) setEditing(focus);
     const t = window.setTimeout(() => setFlash(null), 1600);
     return () => window.clearTimeout(t);
-  }, [focus, doc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focus, doc.key, add]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visible = new Set(doc.columns.flat());
   const hidden = Object.values(doc.sections).filter((s) => !visible.has(s.id));
