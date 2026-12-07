@@ -664,7 +664,18 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
   const ghostAt = ghost ? L.touchpoints.findIndex((t) => t.tp.id === ghost.tp.id) : -1;
   const thread = !generating ? null : ghostAt >= 0 ? { kind: 'tp', i: ghostAt } : scanId === 'summary' ? { kind: 'summary', i: 0 } : scanEoc >= 0 ? { kind: 'eoc', i: scanEoc } : null;
   const orbPath = !thread ? null : thread.kind === 'tp' ? tpLinks[thread.i] : thread.kind === 'summary' ? summaryLink : eocLinks[thread.i];
-  const grid = 16 * view.k;
+  // Dot grid, as in FigJam: dots stay the same size on screen, and their spacing stays
+  // between 16 and 32px. Zooming out, every other dot drops away; zooming in, new dots fade in between.
+  let grid = 16 * view.k;
+  while (grid < 16) grid *= 2;
+  while (grid >= 32) grid /= 2;
+  const fine = (grid - 16) / 16;
+  const dot = (a: number) => `radial-gradient(circle, rgba(0, 0, 0, ${a.toFixed(3)}) 1px, transparent 1.25px)`;
+  const gridStyle = {
+    backgroundImage: `${dot(0.16)}, ${dot(0.16 * fine)}`,
+    backgroundSize: `${grid}px ${grid}px, ${grid / 2}px ${grid / 2}px`,
+    backgroundPosition: `${view.x - grid / 2}px ${view.y - grid / 2}px, ${view.x - grid / 4}px ${view.y - grid / 4}px`,
+  };
 
   return (
     <div
@@ -672,7 +683,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
       className={`pt-canvas${busy ? ' is-busy' : ''}`}
       role="region"
       aria-label={`${patient.name} canvas`}
-      style={{ backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
+      style={gridStyle}
       onDoubleClick={(e) => {
         // Double-click the empty canvas: a menu to add a touchpoint, an episode or to a record section.
         if (!onAdd || (e.target as HTMLElement).closest('.pt-node, .pt-node-open, .pt-zoom, .pt-detail, .pt-canvas-back, .pt-add-menu')) return;

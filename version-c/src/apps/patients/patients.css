@@ -1193,7 +1193,7 @@
   cursor: grab;
   touch-action: none;
   background-color: #fafafa;
-  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.13) 1px, transparent 1.2px);
+  /* The dot grid is drawn inline: it follows the zoom (see Canvas). */
 }
 
 .pt-canvas.is-panning {
