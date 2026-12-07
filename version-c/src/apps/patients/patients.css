@@ -1183,6 +1183,9 @@
 /* ================= Canvas: patient, episodes of care, touchpoints ================= */
 
 .pt-canvas {
+  /* Clicks and drags on the canvas don't select its text. */
+  user-select: none;
+  -webkit-user-select: none;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -3134,4 +3137,10 @@ button.pt-crumb:hover {
     offset-distance: 100%;
     stroke-dashoffset: 0;
   }
+}
+
+/* A record's cards on the canvas: their text can be selected and copied. */
+.pt-detail {
+  user-select: text;
+  -webkit-user-select: text;
 }
