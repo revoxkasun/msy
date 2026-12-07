@@ -363,24 +363,34 @@ describe('Patients app', () => {
     expect(within(screen.getByRole('region', { name: 'Activity log' })).getByText('Deleted from notes')).toBeInTheDocument();
   });
 
-  it('cards can be hidden, shown again and tidied; layout is kept per record', async () => {
+  it('cards can be hidden, shown again from the side rail, and tidied; layout is kept per record', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));
+    const rail = within(screen.getByRole('toolbar', { name: 'Layout' }));
+    // A button for every card, each with its title as a tooltip.
+    expect(rail.getAllByRole('button', { name: / card$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(
+      ['Episode card', 'Care team card', 'Summary card', 'Touchpoints card', 'Activity log card', 'Care plan card', 'Medications card', 'Notes card'],
+    );
+    expect(rail.getByRole('button', { name: 'Medications card' })).toHaveAttribute('data-tip', 'Hide Medications');
+    expect(rail.queryByRole('button', { name: 'Show a hidden card' })).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Hide Medications' }));
     expect(screen.queryByRole('region', { name: 'Medications' })).not.toBeInTheDocument();
+    expect(rail.getByRole('button', { name: 'Medications card' })).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Back to overview' }));
     await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));
     expect(screen.queryByRole('region', { name: 'Medications' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Show a hidden card' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Medications' }));
+    const rail2 = within(screen.getByRole('toolbar', { name: 'Layout' }));
+    await user.click(rail2.getByRole('button', { name: 'Medications card' }));
     expect(screen.getByRole('region', { name: 'Medications' })).toBeInTheDocument();
+    await user.click(rail2.getByRole('button', { name: 'Care team card' }));
+    expect(screen.queryByRole('region', { name: 'Care team' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Hide Care team' }));
     await user.click(screen.getByRole('button', { name: 'Tidy up' }));
     expect(screen.getByRole('region', { name: 'Care team' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show a hidden card' })).toBeDisabled();
+    expect(rail2.getAllByRole('button', { name: / card$/, pressed: true })).toHaveLength(8);
   });
 
   it('+ New touchpoint adds one to the episode and opens it', async () => {

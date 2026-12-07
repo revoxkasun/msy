@@ -3187,3 +3187,52 @@ button.pt-crumb:hover {
   color: rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
+
+/* ---------------- board side rail ---------------- */
+
+/* A card's button: lit while the card shows. */
+.pt-toolbar__btn--sec {
+  width: 34px;
+  height: 34px;
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.pt-toolbar__btn--sec.is-on {
+  color: var(--pt-blue);
+  background: rgba(0, 144, 255, 0.1);
+}
+
+.pt-toolbar__btn--sec.is-on:hover {
+  background: rgba(0, 144, 255, 0.16);
+}
+
+/* Tooltips: to the right of the rail, on hover or keyboard focus. */
+.pt-toolbar [data-tip] {
+  position: relative;
+}
+
+.pt-toolbar [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  z-index: 10;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font: 500 12px/1.2 var(--font-text, inherit);
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.88);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition: opacity 120ms ease, transform 120ms ease;
+  pointer-events: none;
+}
+
+.pt-toolbar [data-tip]:hover::after,
+.pt-toolbar [data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition-delay: 250ms;
+}

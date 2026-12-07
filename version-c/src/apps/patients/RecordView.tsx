@@ -1,8 +1,54 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
 import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint } from './data';
-import { IconArrow, IconClose, IconGrid, IconPencil, IconPlus } from './icons';
-import { MenuButton } from './Menu';
+import {
+  IconArrow,
+  IconCalendar,
+  IconChat,
+  IconCheck,
+  IconClose,
+  IconCross,
+  IconFlask,
+  IconGrid,
+  IconHeart,
+  IconHistory,
+  IconLink,
+  IconNote,
+  IconPencil,
+  IconPhone,
+  IconPill,
+  IconPin,
+  IconPlus,
+  IconPulse,
+  IconShield,
+  IconUsers,
+  IconWallet,
+} from './icons';
+
+/** Each section's icon in the board's side rail. */
+const SECTION_ICON: Record<string, (p: { size?: number }) => JSX.Element> = {
+  contact: IconPhone,
+  addresses: IconPin,
+  contacts: IconUsers,
+  covers: IconShield,
+  billing: IconWallet,
+  eocs: IconPulse,
+  log: IconHistory,
+  notes: IconNote,
+  scripts: IconPill,
+  results: IconFlask,
+  comms: IconChat,
+  details: IconCross,
+  team: IconUsers,
+  summary: IconHeart,
+  touchpoints: IconCalendar,
+  plan: IconCheck,
+  meds: IconPill,
+  episode: IconPulse,
+  findings: IconFlask,
+  actions: IconCheck,
+  files: IconLink,
+};
 import { eocSubtitle, newId, today, totals, touchpointValues, updatedLabel, type ListItem, type RecordDoc, type RecordRef, type Section, type Tone } from './records';
 
 interface Props {
@@ -811,22 +857,33 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
 
       <div className="pt-board" role="region" aria-label={`${title} sections`}>
         <div className="pt-toolbar" role="toolbar" aria-label="Layout" aria-orientation="vertical">
-          <MenuButton
-            label="Show a hidden card"
-            className="pt-toolbar__btn pt-toolbar__btn--primary"
-            title={hidden.length ? 'Show a hidden card' : 'No hidden cards'}
-            disabled={!hidden.length}
-            items={hidden.map((s) => ({ label: s.title, onSelect: () => show(s.id) }))}
-          >
-            <IconPlus size={20} />
-          </MenuButton>
+          {/* One button per card: shows or hides it. The title shows on hover. */}
+          {[...doc.columns.flat(), ...hidden.map((h) => h.id)].map((id) => {
+            const sec = doc.sections[id];
+            if (!sec) return null;
+            const Icon = SECTION_ICON[id] ?? IconNote;
+            const on = visible.has(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`pt-toolbar__btn pt-toolbar__btn--sec${on ? ' is-on' : ''}`}
+                aria-label={`${sec.title} card`}
+                aria-pressed={on}
+                data-tip={`${on ? 'Hide' : 'Show'} ${sec.title}`}
+                onClick={() => (on ? hide(id) : show(id))}
+              >
+                <Icon size={16} />
+              </button>
+            );
+          })}
+          <span className="pt-toolbar__sep" aria-hidden="true" />
           {doc.sections.notes && !readOnly && (
-            <button type="button" className="pt-toolbar__btn" aria-label="Add a note" title="Add a note" onClick={() => requestAdd('notes')}>
+            <button type="button" className="pt-toolbar__btn" aria-label="Add a note" data-tip="Add a note" onClick={() => requestAdd('notes')}>
               <span className="pt-toolbar__t">T</span>
             </button>
           )}
-          <span className="pt-toolbar__sep" aria-hidden="true" />
-          <button type="button" className="pt-toolbar__btn" aria-label="Tidy up" title="Tidy up: put every card back" onClick={tidy}>
+          <button type="button" className="pt-toolbar__btn" aria-label="Tidy up" data-tip="Tidy up: put every card back" onClick={tidy}>
             <IconGrid size={18} />
           </button>
         </div>
