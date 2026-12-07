@@ -377,6 +377,8 @@ describe('Patients app', () => {
     await user.click(screen.getByRole('button', { name: 'Hide Medications' }));
     expect(screen.queryByRole('region', { name: 'Medications' })).not.toBeInTheDocument();
     expect(rail.getByRole('button', { name: 'Medications card' })).toHaveAttribute('aria-pressed', 'false');
+    // Hidden or shown, every button stays where it was.
+    expect(rail.getAllByRole('button', { name: / card$/ })[6]).toHaveAccessibleName('Medications card');
 
     await user.click(screen.getByRole('button', { name: 'Back to overview' }));
     await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));

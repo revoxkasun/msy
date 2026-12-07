@@ -246,7 +246,6 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   }, [focus, doc.key, add]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visible = new Set(doc.columns.flat());
-  const hidden = Object.values(doc.sections).filter((s) => !visible.has(s.id));
 
   const hide = (id: string) => {
     if (editing === id) setEditing(null);
@@ -857,8 +856,8 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
 
       <div className="pt-board" role="region" aria-label={`${title} sections`}>
         <div className="pt-toolbar" role="toolbar" aria-label="Layout" aria-orientation="vertical">
-          {/* One button per card: shows or hides it. The title shows on hover. */}
-          {[...doc.columns.flat(), ...hidden.map((h) => h.id)].map((id) => {
+          {/* One button per card, always in the same place: shows or hides it. The title shows on hover. */}
+          {[...new Set([...doc.initial.flat(), ...Object.keys(doc.sections)])].map((id) => {
             const sec = doc.sections[id];
             if (!sec) return null;
             const Icon = SECTION_ICON[id] ?? IconNote;
