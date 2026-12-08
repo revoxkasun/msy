@@ -51,8 +51,8 @@ const PACE = (import.meta as { env?: { MODE?: string } }).env?.MODE === 'test' ?
 export const SCAN_MS = 1100 * PACE;
 /** Time she spends writing the draft. */
 const DRAFT_MS = 1900 * PACE;
-/** Reading every episode at once is quick: the cards blink together. */
-const READ_ALL_MS = 800 * PACE;
+/** Reading every episode at once: orbs travel every line together, then the cards glow while she reads. */
+const READ_ALL_MS = 1900 * PACE;
 
 interface Props {
   patient: Patient | null;
@@ -142,7 +142,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     const scan = push({ from: 'minion', kind: 'scan', steps: [], finished: false });
     const step = (s: string) => patch(scan, (m) => (m.kind === 'scan' ? ({ ...m, steps: [...m.steps.map((x) => ({ ...x, done: true })), { text: s, done: false }] } as Message) : m));
 
-    // The person first, then every episode of care at once: the cards blink together.
+    // The person first, then every episode of care at once: her orbs reach them together.
     const first = p.name.split(' ')[0];
     at(0, () => {
       canvasRef.current.scan('summary');
