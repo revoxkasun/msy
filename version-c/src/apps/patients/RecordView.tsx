@@ -704,7 +704,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
       case 'eocs':
         return (
           <>
-            <p className="pt-sec__hint">Click an episode or touchpoint to open it.</p>
+            {!isPatient && <p className="pt-sec__hint">Click an episode or touchpoint to open it.</p>}
             {patient.eocs.length === 0 && <p className="pt-sec__hint">No episodes of care yet.</p>}
             {clip(s.id, patient.eocs, EOC_PREVIEW).map((e) => (
               <div key={e.id} className="pt-eoc-group">
@@ -808,7 +808,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                   <span className="pt-row__main">
                     <span className="pt-row__title">
                       {it.title}
-                      {it.tag && <Pill tone={it.tone}>{it.tag}</Pill>}
+                      {it.tag && !(isPatient && (it.tag === 'Note' || it.tag === it.title)) && <Pill tone={it.tone}>{it.tag}</Pill>}
                     </span>
                     {it.detail && <span className="pt-row__detail">{it.detail}</span>}
                     {it.date && <span className="pt-row__mono">{it.date}</span>}
@@ -850,7 +850,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
 
   return (
     <div
-      className={`pt-record${onCanvas ? ' pt-record--canvas' : ''}`}
+      className={`pt-record${onCanvas ? ' pt-record--canvas' : ''}${isPatient ? ' pt-record--simple' : ''}`}
       onKeyDown={(e) => {
         // Esc goes back to the overview, unless it is closing a form.
         if (onCanvas && e.key === 'Escape' && !(e.target as HTMLElement).closest('form')) onBack?.();

@@ -3706,3 +3706,24 @@ button.pt-crumb:hover {
   color: rgba(0, 0, 0, 0.75);
   background: rgba(0, 0, 0, 0.04);
 }
+
+/* The patient's record, kept simple: no dates, timestamps or hints; one line of detail per row. */
+.pt-record--simple .pt-sec__footer,
+.pt-record--simple .pt-row--eoc .pt-row__mono,
+.pt-record--simple .pt-rows .pt-row__mono,
+.pt-record--simple .pt-log .pt-row__mono {
+  display: none;
+}
+
+.pt-record--simple .pt-sec .pt-row__detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+.pt-record--simple .pt-sec .pt-row--item,
+.pt-record--simple .pt-sec .pt-row--link {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
