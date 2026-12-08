@@ -829,7 +829,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
   const fine = (grid - 16) / 16;
   const dot = (a: number) => `radial-gradient(circle, rgba(0, 0, 0, ${a.toFixed(3)}) 1px, transparent 1.25px)`;
   const gridStyle = {
-    backgroundImage: `${dot(0.16)}, ${dot(0.16 * fine)}`,
+    backgroundImage: `${dot(0.09)}, ${dot(0.09 * fine)}`,
     backgroundSize: `${grid}px ${grid}px, ${grid / 2}px ${grid / 2}px`,
     backgroundPosition: `${view.x - grid / 2}px ${view.y - grid / 2}px, ${view.x - grid / 4}px ${view.y - grid / 4}px`,
   };
