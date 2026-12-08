@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useRef, useState } from 'react';
 import { assets } from '../os/assets';
 import { useOS } from '../os/context';
 import { AccountMenu, AccountNameTrigger } from './AccountSwitcher';
+import { RoleMenu, RoleTrigger } from './RoleSwitcher';
 import { ActionHubPanel, QuickSettingsPanel } from './StatusPanels';
 import { formatDayMonth, formatTime, useNow } from './useNow';
 
@@ -12,6 +13,7 @@ export const StatusBar = forwardRef<HTMLButtonElement, { onPower: () => void; ac
   const hubRef = useRef<HTMLButtonElement>(null);
   const alertsRef = useRef<HTMLButtonElement>(null);
   const accountRef = useRef<HTMLButtonElement>(null);
+  const roleRef = useRef<HTMLButtonElement>(null);
 
   const account = os.account(accountId ?? state.activeId);
   // A background copy (switch animation) shows no menus or panels.
@@ -39,6 +41,7 @@ export const StatusBar = forwardRef<HTMLButtonElement, { onPower: () => void; ac
       {account && (
         <div className="status-bar__left">
           <AccountNameTrigger ref={accountRef} account={account} open={menuOpen} onClick={() => os.toggleSurface('account-menu')} />
+          <RoleTrigger ref={roleRef} role={account.role} open={surface === 'role-menu'} onClick={() => os.toggleSurface('role-menu')} />
         </div>
       )}
 
@@ -103,6 +106,7 @@ export const StatusBar = forwardRef<HTMLButtonElement, { onPower: () => void; ac
       {surface === 'quick-settings' && <QuickSettingsPanel state={state} os={os} anchorRef={settingsRef} />}
       {surface === 'action-hub' && <ActionHubPanel state={state} os={os} anchorRef={hubRef} />}
       {menuOpen && account && <AccountMenu state={state} os={os} anchorRef={accountRef} />}
+      {surface === 'role-menu' && account && <RoleMenu role={account.role} os={os} anchorRef={roleRef} />}
     </header>
   );
 });

@@ -70,6 +70,8 @@ interface Props {
   variant?: 'page' | 'canvas';
   /** Back to the canvas overview (canvas variant). */
   onBack?: () => void;
+  /** Can add scripts and medications (doctors, not nurses or secretaries). */
+  prescribe?: boolean;
 }
 
 /* ---------------- small pieces ---------------- */
@@ -260,7 +262,7 @@ function AddItemForm({ onAdd, onCancel, sectionTitle }: { onAdd: (title: string,
 
 /* ---------------- the page ---------------- */
 
-export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack }: Props) {
+export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, prescribe = true }: Props) {
   const onCanvas = variant === 'canvas';
   const isPatient = record.kind === 'patient';
   // The patient's own page has no episode; its sections never ask for one.
@@ -889,7 +891,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   const actionFor = (s: Section): 'edit' | 'add' | undefined =>
     s.kind === 'details' || s.kind === 'summary' || s.kind === 'contact' || s.kind === 'billing' || (s.kind === 'findings' && tp)
       ? 'edit'
-      : (s.kind === 'list' && !derived(s)) || s.kind === 'checklist'
+      : ((s.kind === 'list' && !derived(s)) || s.kind === 'checklist') && (prescribe || !SCRIPT_SECTIONS.includes(s.id))
         ? 'add'
         : undefined;
 

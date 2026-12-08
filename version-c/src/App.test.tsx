@@ -149,6 +149,19 @@ describe('account switcher (left end of the Status Bar)', () => {
     expect(toast()).toHaveTextContent("Welcome back, Daniel Ross. Hayden Clarke's session is locked.");
   });
 
+  it('the role chip changes what the person views as', async () => {
+    const { user, os } = renderOS();
+    const chip = screen.getByRole('button', { name: 'Viewing as Practice manager. Change role' });
+    await user.click(chip);
+    const menu = within(screen.getByRole('menu', { name: 'View as' }));
+    expect(menu.getByRole('menuitemradio', { name: /^Practice manager/ })).toHaveAttribute('aria-checked', 'true');
+    expect(menu.getByRole('menuitemradio', { name: /^Practice manager/ })).toHaveFocus();
+    await user.click(menu.getByRole('menuitemradio', { name: /^Accountant/ }));
+    expect(screen.queryByRole('menu', { name: 'View as' })).toBeNull();
+    expect(os.account('daniel')?.role).toBe('accountant');
+    expect(screen.getByRole('button', { name: 'Viewing as Accountant. Change role' })).toHaveFocus();
+  });
+
   it('single account: no SWITCH TO, no divider, actions kept', async () => {
     const { user } = renderOS({ count: 1 });
     await user.click(trigger());

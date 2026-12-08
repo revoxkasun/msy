@@ -22,6 +22,8 @@ export interface Account {
   lastUsedAt: number;
   /** Unread notifications waiting in this account. */
   unread: number;
+  /** What they do at the practice; it decides what their apps show. */
+  role?: import('./roles').Role;
   /** CSS filter giving this person their own take on the wallpaper. */
   wallpaperFilter?: string;
   /**
@@ -77,7 +79,7 @@ export const DEFAULT_SETTINGS: DeviceSettings = {
 };
 
 /** Status Bar surfaces. Only one is open at a time. */
-export type Surface = 'quick-settings' | 'action-hub' | 'notifications' | 'account-menu';
+export type Surface = 'quick-settings' | 'action-hub' | 'notifications' | 'account-menu' | 'role-menu';
 
 export interface Toast {
   id: number;

@@ -2817,3 +2817,86 @@ body.is-resizing * {
 .is-fullscreen .dock:focus-within {
   transform: translateX(-50%);
 }
+
+/* ---------------- Role: what the person does, and so what their apps show ---------------- */
+.status-bar__left {
+  gap: 6px;
+}
+
+/* The role chip beside the name: what the person does, and so what their apps show. */
+.role-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background-color 120ms ease;
+}
+
+.role-trigger:hover,
+.role-trigger.is-open {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.role-menu__label {
+  margin: 4px 10px 6px;
+}
+
+.account-menu__roles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-role {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  text-align: left;
+  color: #000;
+  transition: background-color 120ms ease;
+}
+
+.account-role:hover,
+.account-role:focus-visible {
+  outline: none;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.account-role.is-on {
+  background: rgba(0, 144, 255, 0.08);
+}
+
+.account-role__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.account-role__label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
+}
+
+.account-role__blurb {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.account-role__check {
+  display: grid;
+  flex: none;
+  width: 16px;
+  color: #0090ff;
+}

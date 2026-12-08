@@ -64,7 +64,7 @@ export function StatusBarPopover({ anchorRef, align, width, onClose, className =
 
 /** Up/Down/Home/End between menu items; Tab leaves (and closes) the menu. */
 export function menuKeyDown(e: React.KeyboardEvent<HTMLElement>, onTabOut: () => void) {
-  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]'));
   if (!items.length) return;
   const i = items.indexOf(document.activeElement as HTMLElement);
   let next: number | null = null;

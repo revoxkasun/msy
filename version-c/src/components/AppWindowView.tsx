@@ -1,3 +1,4 @@
+import type { Role } from '../os/roles';
 import { useRef, type PointerEvent } from 'react';
 import { PatientsApp } from '../apps/patients/PatientsApp';
 import type { AppWindow } from '../os/types';
@@ -5,6 +6,8 @@ import type { AppWindow } from '../os/types';
 interface Props {
   win: AppWindow;
   ownerName: string;
+  /** What the person does: Patients shows what that role needs. */
+  role?: Role;
   onFocus: () => void;
   onMove: (x: number, y: number) => void;
   onResize?: (frame: Frame) => void;
@@ -87,7 +90,7 @@ export function useWindowDrag(win: AppWindow, onMove: (x: number, y: number) => 
   };
 }
 
-export function AppWindowView({ win, ownerName, onFocus, onMove, onResize, onMaximize, onClose, onText }: Props) {
+export function AppWindowView({ win, ownerName, role, onFocus, onMove, onResize, onMaximize, onClose, onText }: Props) {
   const dragHandlers = useWindowDrag(win, onMove);
   const frame = win.maximized ? { zIndex: 10 + win.z } : { left: win.x, top: win.y, width: win.width, height: win.height, zIndex: 10 + win.z };
   const resizable = onResize && !win.maximized;
@@ -95,7 +98,7 @@ export function AppWindowView({ win, ownerName, onFocus, onMove, onResize, onMax
   if (win.appId === 'patients') {
     return (
       <section className={`app-window app-window--patients${win.maximized ? ' is-maximized' : ''}`} style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
-        <PatientsApp dragHandlers={dragHandlers} onClose={onClose} maximized={!!win.maximized} onMaximize={onMaximize} />
+        <PatientsApp dragHandlers={dragHandlers} onClose={onClose} maximized={!!win.maximized} onMaximize={onMaximize} role={role} />
         {resizable && onResize && <ResizeHandles win={win} min={{ w: 760, h: 480 }} onResize={onResize} />}
       </section>
     );

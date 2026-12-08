@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { money, needsYou, patientNeedsYou, PEOPLE, SPECIALTY_LABEL, touchpointCount, type EOC, type Patient, type Person, type Specialty, type Touchpoint, type TouchpointKind } from './data';
 import { totals, type RecordDoc } from './records';
 import { EVERY_EOC, type Draft } from './minion';
+import { FULL_ACCESS, type Access } from './access';
 import { moveFocus } from './Menu';
 import {
   IconAlertCircle,
@@ -74,7 +75,7 @@ const ADD_SECTIONS: { id: string; label: string; Icon: (p: { size?: number }) =>
 ];
 
 /** The menu a double-click opens, where it was clicked. */
-function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: number; eocs: EOC[]; selected: EOC | null; onPick: (a: CanvasAdd) => void; onClose: () => void }) {
+function AddMenu({ x, y, eocs, selected, onPick, onClose, access, sections }: { x: number; y: number; eocs: EOC[]; selected: EOC | null; onPick: (a: CanvasAdd) => void; onClose: () => void; access: Access; sections: Record<string, unknown> }) {
   const [page, setPage] = useState<'root' | 'tp' | 'eoc'>('root');
   const ref = useRef<HTMLDivElement>(null);
   // Touchpoint form.
@@ -128,8 +129,8 @@ function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: numb
     >
       {page === 'root' ? (
         <>
-          <div className="pt-menu__heading">Add</div>
-          {item(
+          {(access.book || access.openEpisodes) && <div className="pt-menu__heading">Add</div>}
+          {access.book && item(
             'tp',
             'Touchpoint',
             <IconCalendar size={16} />,
@@ -137,10 +138,10 @@ function AddMenu({ x, y, eocs, selected, onPick, onClose }: { x: number; y: numb
             selected ? `in ${selected.title}` : eocs.length ? '›' : 'Add an episode first',
             !eocs.length,
           )}
-          {item('eoc', 'Episode of care', <IconPulse size={16} />, () => setPage('eoc'), '›')}
-          <div className="pt-menu__divider" role="separator" />
+          {access.openEpisodes && item('eoc', 'Episode of care', <IconPulse size={16} />, () => setPage('eoc'), '›')}
+          {(access.book || access.openEpisodes) && <div className="pt-menu__divider" role="separator" />}
           <div className="pt-menu__heading">To the record</div>
-          {ADD_SECTIONS.map(({ id, label, Icon }) => item(id, label, <Icon size={16} />, () => onPick({ kind: 'section', id })))}
+          {ADD_SECTIONS.filter(({ id }) => sections[id] && (id !== 'scripts' || access.prescribe)).map(({ id, label, Icon }) => item(id, label, <Icon size={16} />, () => onPick({ kind: 'section', id })))}
         </>
       ) : page === 'tp' ? (
         <form
@@ -262,12 +263,19 @@ const BUS = 30;
 
 const columnHeight = (n: number, h: number) => (n ? n * h + (n - 1) * GAP : 0);
 
-export function layout(patient: Patient, selected: EOC | null, ghost: Draft | null = null) {
+/** The person summary: one row per card the viewer sees. */
+const SUMMARY_ROW = 56;
+export const summaryHeight = (rows: number) => SUMMARY.h - (6 - rows) * SUMMARY_ROW;
+
+/** Without clinical detail (no summary or allergies) the patient card is shorter. */
+const PATIENT_PLAIN_H = 200;
+
+export function layout(patient: Patient, selected: EOC | null, ghost: Draft | null = null, summaryH = SUMMARY.h, patientH = PATIENT.h) {
   const n = Math.max(1, patient.eocs.length); // An empty card still shows one placeholder.
   const eocH = columnHeight(n, EOC_COL.h);
-  const top = Math.max(PATIENT.h, SUMMARY.h, eocH);
-  const patientY = (top - PATIENT.h) / 2;
-  const summaryY = (top - SUMMARY.h) / 2;
+  const top = Math.max(patientH, summaryH, eocH);
+  const patientY = (top - patientH) / 2;
+  const summaryY = (top - summaryH) / 2;
   const eocY = (top - eocH) / 2;
   const eocs = patient.eocs.map((e, i) => ({ eoc: e, x: EOC_COL.x, y: eocY + i * (EOC_COL.h + GAP) }));
   const sel = eocs.find((e) => e.eoc === selected) ?? null;
@@ -280,7 +288,7 @@ export function layout(patient: Patient, selected: EOC | null, ghost: Draft | nu
   const height = Math.max(top, tpY + tpH);
   // Until an episode is chosen, the canvas ends at the episodes.
   const width = touchpoints.length ? TP_COL.x + TP_COL.w : EOC_COL.x + EOC_COL.w;
-  return { patientY, summaryY, eocY, eocs, sel, touchpoints, tpY, tpH, height, width };
+  return { summaryH, patientH, patientY, summaryY, eocY, eocs, sel, touchpoints, tpY, tpH, height, width };
 }
 
 /** A connector: across from the source, along the bus, then into the target, with rounded corners. */
@@ -366,12 +374,12 @@ const initials = (name: string) =>
 
 /* ---------------- nodes ---------------- */
 
-function PatientNode({ patient, y }: { patient: Patient; y: number }) {
+function PatientNode({ patient, y, h, access, outstanding }: { patient: Patient; y: number; h: number; access: Access; outstanding: number }) {
   const waiting = patientNeedsYou(patient);
   const lead = patient.eocs.find((e) => e.status === 'active')?.lead ?? patient.careTeam[0];
   const status = { admitted: ['blue', 'Admitted'], outpatient: ['grey', 'Outpatient'], discharged: ['green', 'Discharged'] }[patient.status] as [Tone, string];
   return (
-    <article className="pt-node pt-node--patient" style={{ left: PATIENT.x, top: y, width: PATIENT.w, height: PATIENT.h }} aria-label={`${patient.name}, patient`}>
+    <article className="pt-node pt-node--patient" style={{ left: PATIENT.x, top: y, width: PATIENT.w, height: h }} aria-label={`${patient.name}, patient`}>
       <div className="pt-node__head">
         <span className="pt-patient-avatar" aria-hidden="true">
           {initials(patient.name)}
@@ -384,16 +392,22 @@ function PatientNode({ patient, y }: { patient: Patient; y: number }) {
         </div>
         <Badge tone={status[0]}>{status[1]}</Badge>
       </div>
-      <p className="pt-patient-summary">
-        <Highlighted text={patient.summary} />
-      </p>
+      {access.clinical && (
+        <p className="pt-patient-summary">
+          <Highlighted text={patient.summary} />
+        </p>
+      )}
       <dl className="pt-patient-facts">
         <dt>MRN</dt>
         <dd className="pt-patient-facts__mono">{patient.mrn}</dd>
         <dt>Location</dt>
         <dd>{patient.location}</dd>
-        <dt>Allergies</dt>
-        <dd>{patient.allergies.length ? patient.allergies.map((a) => <span key={a} className="pt-allergy">{a}</span>) : 'None known'}</dd>
+        {access.clinical && (
+          <>
+            <dt>Allergies</dt>
+            <dd>{patient.allergies.length ? patient.allergies.map((a) => <span key={a} className="pt-allergy">{a}</span>) : 'None known'}</dd>
+          </>
+        )}
         <dt>Care lead</dt>
         <dd className="pt-patient-facts__person">
           {lead ? (
@@ -406,6 +420,14 @@ function PatientNode({ patient, y }: { patient: Patient; y: number }) {
           )}
         </dd>
       </dl>
+      {!access.episodes ? (
+        <footer className="pt-node__footer">
+          <span className={`pt-node__meta${outstanding ? ' is-alert' : ''}`}>
+            {outstanding ? <IconAlertCircle size={15} /> : <IconCheck size={15} />}
+            {outstanding ? `${money(outstanding)} outstanding` : 'All paid'}
+          </span>
+        </footer>
+      ) : (
       <footer className="pt-node__footer">
         <span className={`pt-node__meta${waiting ? ' is-alert' : ''}`}>
           {waiting ? <IconAlertCircle size={15} /> : <IconCheck size={15} />}
@@ -415,6 +437,7 @@ function PatientNode({ patient, y }: { patient: Patient; y: number }) {
           <b>{patient.eocs.length}</b> episodes · {touchpointCount(patient)} touchpoints
         </span>
       </footer>
+      )}
     </article>
   );
 }
@@ -439,7 +462,7 @@ function summaryRows(patient: Patient, doc: RecordDoc): SummaryRow[] {
   const contacts = items('contacts');
   const kin = contacts.find((c) => c.tag === 'Next of kin') ?? contacts[0];
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-  return [
+  const rows: SummaryRow[] = [
     { focus: 'contact', title: 'Contact', icon: IconPhone, value: [p.phone, p.email].filter(Boolean).join(' · ') || 'Not added' },
     {
       focus: 'billing',
@@ -458,11 +481,13 @@ function summaryRows(patient: Patient, doc: RecordDoc): SummaryRow[] {
       value: kin ? `${kin.title}, ${kin.detail.split(' · ')[0].toLowerCase()}` : p.address || 'Not added',
     },
   ];
+  // Only the cards this viewer sees (the record comes filtered by role).
+  return rows.filter((r) => doc.sections[r.focus]);
 }
 
-function SummaryNode({ patient, doc, y, scanning, open, onOpen }: { patient: Patient; doc: RecordDoc; y: number; scanning: boolean; open?: boolean; onOpen: (focus?: string) => void }) {
+function SummaryNode({ patient, rows, y, h, scanning, open, onOpen }: { patient: Patient; rows: SummaryRow[]; y: number; h: number; scanning: boolean; open?: boolean; onOpen: (focus?: string) => void }) {
   return (
-    <section className={`pt-node pt-node--summary${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}`} style={{ left: SUMMARY.x, top: y, width: SUMMARY.w, height: SUMMARY.h }} aria-label="Person summary">
+    <section className={`pt-node pt-node--summary${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}`} style={{ left: SUMMARY.x, top: y, width: SUMMARY.w, height: h }} aria-label="Person summary">
       <header className="pt-summary__head">
         <span className="pt-node__titles">
           <span className="pt-node__title">Person summary</span>
@@ -476,7 +501,7 @@ function SummaryNode({ patient, doc, y, scanning, open, onOpen }: { patient: Pat
         </button>
       </header>
       <ul className="pt-summary__rows">
-        {summaryRows(patient, doc).map((r) => (
+        {rows.map((r) => (
           <li key={r.focus}>
             <button type="button" className={`pt-summary__row${r.alert ? ' is-alert' : ''}`} aria-label={`${r.title}: ${r.value}. Open`} onClick={() => onOpen(r.focus)}>
               <span className="pt-node__icon" aria-hidden="true">
@@ -638,6 +663,8 @@ interface CanvasProps {
   onCloseDetail?: () => void;
   /** Add from a double-click on the empty canvas. Unset: nothing can be added (shared cards). */
   onAdd?: (what: CanvasAdd) => void;
+  /** What the viewer's role sees and can add. */
+  access?: Access;
 }
 
 /**
@@ -645,7 +672,7 @@ interface CanvasProps {
  * Episode of Care, and the chosen episode's touchpoints. Drag the empty space
  * to pan; scroll to pan, ⌘/Ctrl + scroll or the controls to zoom.
  */
-export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd }: CanvasProps) {
+export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd, access = FULL_ACCESS }: CanvasProps) {
   const [addAt, setAddAt] = useState<{ x: number; y: number } | null>(null);
   const closeAdd = useCallback(() => setAddAt(null), []);
   // Another patient: the menu goes.
@@ -658,7 +685,8 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
   const pan = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
 
   const selected = patient.eocs.find((e) => e.id === selectedId) ?? null;
-  const L = layout(patient, selected, ghost);
+  const rows = summaryRows(patient, profile);
+  const L = layout(patient, selected, ghost, summaryHeight(rows.length), access.clinical ? PATIENT.h : PATIENT_PLAIN_H);
   // The open detail frame: level with the card it belongs to, to the right of that card's column.
   const at = detail?.at ?? null;
   const detailTp = at?.kind === 'tp' ? L.touchpoints.find((t) => t.tp.id === at.id) ?? null : null;
@@ -783,8 +811,8 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
     return () => el.removeEventListener('wheel', onWheel);
   }, [zoomAt]);
 
-  const summaryLink = link(PATIENT.x + PATIENT.w, L.patientY + PATIENT.h / 2, PATIENT.x + PATIENT.w + BUS, SUMMARY.x, L.summaryY + SUMMARY.h / 2);
-  const eocLinks = L.eocs.map((e) => link(SUMMARY.x + SUMMARY.w, L.summaryY + SUMMARY.h / 2, SUMMARY.x + SUMMARY.w + BUS, e.x, e.y + EOC_COL.h / 2));
+  const summaryLink = link(PATIENT.x + PATIENT.w, L.patientY + L.patientH / 2, PATIENT.x + PATIENT.w + BUS, SUMMARY.x, L.summaryY + L.summaryH / 2);
+  const eocLinks = L.eocs.map((e) => link(SUMMARY.x + SUMMARY.w, L.summaryY + L.summaryH / 2, SUMMARY.x + SUMMARY.w + BUS, e.x, e.y + EOC_COL.h / 2));
   const tpLinks = L.sel ? L.touchpoints.map((t) => link(EOC_COL.x + EOC_COL.w, L.sel!.y + EOC_COL.h / 2, EOC_COL.x + EOC_COL.w + BUS, t.x, t.y + TP_COL.h / 2)) : [];
 
   const center = { x: room / 2, y: size.h / 2 };
@@ -871,8 +899,8 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
             return <path key={`t${selected!.id}${id}`} d={d} className={`pt-link is-active pt-link--enter${isGhost ? ' pt-link--cara' : ''}${thread?.kind === 'tp' && thread.i === i ? ' pt-link--thread' : ''}${glowId === id ? ' pt-link--new' : ''}`} />;
           })}
           {/* Handles where links leave a card. */}
-          <circle className="pt-handle" cx={PATIENT.x + PATIENT.w} cy={L.patientY + PATIENT.h / 2} r={4} />
-          {L.eocs.length > 0 && <circle className="pt-handle" cx={SUMMARY.x + SUMMARY.w} cy={L.summaryY + SUMMARY.h / 2} r={4} />}
+          <circle className="pt-handle" cx={PATIENT.x + PATIENT.w} cy={L.patientY + L.patientH / 2} r={4} />
+          {L.eocs.length > 0 && <circle className="pt-handle" cx={SUMMARY.x + SUMMARY.w} cy={L.summaryY + L.summaryH / 2} r={4} />}
           {L.sel && tpLinks.length > 0 && <circle className="pt-handle" cx={EOC_COL.x + EOC_COL.w} cy={L.sel.y + EOC_COL.h / 2} r={4} />}
         </svg>
 
@@ -891,13 +919,13 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           <span key={d} className="pt-cara-orb" style={{ offsetPath: `path('${d}')` }} aria-hidden="true" />
         ))}
 
-        <PatientNode patient={patient} y={L.patientY} />
-        <SummaryNode patient={patient} doc={profile} y={L.summaryY} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} />
+        <PatientNode patient={patient} y={L.patientY} h={L.patientH} access={access} outstanding={totals(profile.sections.billing?.items ?? []).outstanding} />
+        <SummaryNode patient={patient} rows={rows} y={L.summaryY} h={L.summaryH} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} />
 
         {L.eocs.map(({ eoc, x, y }) => (
           <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id || scanId === EVERY_EOC} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
         ))}
-        {patient.eocs.length === 0 && (
+        {patient.eocs.length === 0 && access.episodes && (
           <div className="pt-node pt-node--placeholder" style={{ left: EOC_COL.x, top: L.eocY, width: EOC_COL.w, height: EOC_COL.h }}>
             <strong>No episodes of care yet</strong>
             <span>Ask Cara to open one, or add it from a referral.</span>
@@ -924,6 +952,8 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           y={addAt.y}
           eocs={patient.eocs}
           selected={selected}
+          access={access}
+          sections={profile.sections}
           onClose={closeAdd}
           onPick={(a) => {
             setAddAt(null);

@@ -1,3 +1,4 @@
+import { ROLES } from './roles';
 import {
   badgeCount,
   demoArrivals,
@@ -32,6 +33,8 @@ import {
   type View,
 } from './types';
 import { SessionVault } from './vault';
+
+const ROLE_LABEL = Object.fromEntries(ROLES.map((r) => [r.id, r.label])) as Record<import('./roles').Role, string>;
 
 export interface OSState {
   accounts: Account[];
@@ -304,6 +307,13 @@ export class OSController {
 
   dismissToast(id: number) {
     if (this.state.toast?.id === id) this.set({ toast: null });
+  }
+
+  /** Change what the person does at the practice; their apps change what they show. */
+  setRole(role: import('./roles').Role) {
+    const { activeId } = this.state;
+    this.set({ accounts: this.state.accounts.map((a) => (a.id === activeId ? { ...a, role } : a)) });
+    this.showToast(`Viewing as ${ROLE_LABEL[role]}`);
   }
 
   private showToast(message: string) {

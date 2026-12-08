@@ -1,8 +1,10 @@
 import './patients.css';
-import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react';
 import { useNow } from '../../components/useNow';
 import { PatientCanvas, type CanvasAdd } from './Canvas';
 import { Modal } from './Modal';
+import { accessFor, forAccess } from './access';
+import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
@@ -30,6 +32,8 @@ interface Props {
   /** The green light: full screen and back. */
   maximized?: boolean;
   onMaximize?: () => void;
+  /** What the person does: the canvas, record and Cara show what that role needs. */
+  role?: Role;
 }
 
 /** Time a refresh takes in the demo. */
@@ -228,7 +232,8 @@ function ShareDialog({ patient, onClose, onCopy }: { patient: Patient; onClose: 
 
 /* ------------------------------------------------------------------ */
 
-export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize }: Props) {
+export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize, role }: Props) {
+  const access = useMemo(() => accessFor(role), [role]);
   const now = useNow(15_000).getTime();
   const [patients, setPatients] = useState<Patient[]>(seedPatients);
   const [selectedId, setSelectedId] = useState<string | null>('amara');
@@ -242,6 +247,8 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   const [autoRefresh, setAutoRefresh] = useState<Record<string, boolean>>({});
   const [dialog, setDialog] = useState<Dialog>(null);
   const [minionOpen, setMinionOpen] = useState(false);
+  // Cara is there only for roles that work with episodes.
+  const caraOpenFor = (on: boolean) => on && access.cara;
   /** Cara on the canvas: the card she is reading, her draft, and the touchpoint she just added. */
   const [caraScan, setCaraScan] = useState<string | null>(null);
   const [caraGhost, setCaraGhost] = useState<Draft | null>(null);
@@ -479,7 +486,8 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
     const tp = eoc.touchpoints.find((t) => t.id === record.tpId);
     return tp ? tpDoc(patient, eoc, tp) : undefined;
   };
-  const inlineRef = inline;
+  // An episode or touchpoint stays open only for roles that see episodes.
+  const inlineRef = inline && (access.episodes || inline.kind === 'patient') ? inline : null;
   const inlineDoc = docFor(inlineRef);
   useEffect(() => {
     if (inlineDoc && !docs[inlineDoc.key]) setDocs((d) => ({ ...d, [inlineDoc.key]: inlineDoc }));
@@ -535,6 +543,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
         <nav className="pt-nav" aria-label="Patient cards">
           <PatientList patients={patients} query={query} selectedId={selectedId} onSelect={select} onTogglePin={togglePin} />
         </nav>
+        {access.cara && (
         <button type="button" className={`pt-minion${minionOpen ? ' is-open' : ''}`} aria-expanded={minionOpen} aria-label="Cara, Care Minion. Open chat" onClick={() => setMinionOpen(!minionOpen)}>
           <span className="pt-minion__avatar" aria-hidden="true" />
           <span className="pt-minion__text">
@@ -542,6 +551,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
             <span>Care Minion</span>
           </span>
         </button>
+        )}
       </aside>
 
       {/* ---------------- card ---------------- */}
@@ -622,8 +632,9 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
             </header>
 
               <PatientCanvas
-                patient={patient}
-                profile={docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient)}
+                patient={access.episodes ? patient : { ...patient, eocs: [] }}
+                access={access}
+                profile={forAccess(docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient), access)}
                 selectedId={eocId}
                 onSelect={(id) => {
                   setOpenEoc((o) => ({ ...o, [patient.id]: id ?? '' }));
@@ -632,11 +643,11 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                 onOpen={(eid, tid) => openRecord(tid ? { kind: 'tp', eocId: eid, tpId: tid } : { kind: 'eoc', eocId: eid })}
                 onOpenProfile={(focus) => openRecord({ kind: 'patient', focus })}
                 busy={cardRefreshing}
-                scanId={minionOpen ? caraScan : null}
-                ghost={minionOpen ? caraGhost : null}
+                scanId={caraOpenFor(minionOpen) ? caraScan : null}
+                ghost={caraOpenFor(minionOpen) ? caraGhost : null}
                 glowId={caraGlow}
-                generating={minionOpen && caraWorking}
-                rightInset={minionOpen ? panelCover : 0}
+                generating={caraOpenFor(minionOpen) && caraWorking}
+                rightInset={caraOpenFor(minionOpen) ? panelCover : 0}
                 onCloseDetail={() => setInline(null)}
                 onAdd={owned ? addFromCanvas : undefined}
                 detail={
@@ -650,7 +661,8 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                             variant="canvas"
                             patient={patient}
                             record={inlineRef}
-                            doc={inlineDoc}
+                            doc={forAccess(inlineDoc, access)}
+                            prescribe={access.prescribe}
                             now={now}
                             readOnly={!owned}
                             onDoc={(fn) => setDocs((d) => ({ ...d, [inlineDoc.key]: fn(d[inlineDoc.key] ?? inlineDoc) }))}
@@ -694,7 +706,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
         />
       )}
     </div>
-      {minionOpen && (
+      {minionOpen && access.cara && (
         <MinionPanel
           key={patient?.id ?? 'none'}
           patient={patient}

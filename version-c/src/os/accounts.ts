@@ -17,16 +17,16 @@ type Seed = Omit<Account, 'addedAt' | 'lastUsedAt' | 'credentialIds'>;
 /** Accounts saved on this demo device, in the order they were added. */
 export function seedAccounts(count = 10, now = Date.now()): Account[] {
   const all: Seed[] = [
-    { id: 'daniel', firstName: 'Daniel', lastName: 'Ross', organisation: organisations.revox, avatarLayers: [{ src: assets.avatar('72b33') }], unread: 2 },
-    { id: 'hayden', firstName: 'Hayden', lastName: 'Clarke', organisation: organisations.revox, avatarLayers: [{ src: assets.avatar('a156c') }], unread: 3, wallpaperFilter: 'hue-rotate(-28deg) saturate(1.15)' },
-    { id: 'melisa', firstName: 'Melisa', lastName: 'Fernando', organisation: organisations.mediTrust, avatarLayers: [base, { src: assets.avatar('5397d') }], unread: 12, wallpaperFilter: 'hue-rotate(38deg)' },
-    { id: 'ethan', firstName: 'Ethan', lastName: 'Brooks', organisation: organisations.mediTrust, avatarLayers: [{ src: assets.avatar('d8211') }], unread: 1, wallpaperFilter: 'hue-rotate(115deg) saturate(0.9)' },
-    { id: 'shermila', firstName: 'Shermila', lastName: 'Silva', organisation: organisations.mediTrust, avatarLayers: [base, { src: assets.avatar('38800') }], unread: 0, wallpaperFilter: 'hue-rotate(-70deg)' },
-    { id: 'benjamin', firstName: 'Benjamin', lastName: 'Cole', organisation: organisations.origin, avatarLayers: [base, { src: assets.avatar('75f92') }], unread: 5, wallpaperFilter: 'hue-rotate(170deg)' },
-    { id: 'liam-c', firstName: 'Liam', lastName: 'Carter', organisation: organisations.mediTrust, avatarLayers: [base], unread: 0 },
-    { id: 'liam-n', firstName: 'Liam', lastName: 'Nguyen', organisation: organisations.mediTrust, avatarLayers: [{ src: assets.avatar('b8f19') }], unread: 7, wallpaperFilter: 'saturate(0.6)' },
-    { id: 'noah', firstName: 'Noah', lastName: 'Kim', organisation: organisations.revox, avatarLayers: [{ src: assets.avatar('d8211') }], unread: 0 },
-    { id: 'ava', firstName: 'Ava', lastName: 'Patel', organisation: organisations.origin, avatarLayers: [{ src: assets.avatar('b8f19') }], unread: 4 },
+    { id: 'daniel', role: 'manager', firstName: 'Daniel', lastName: 'Ross', organisation: organisations.revox, avatarLayers: [{ src: assets.avatar('72b33') }], unread: 2 },
+    { id: 'hayden', role: 'doctor', firstName: 'Hayden', lastName: 'Clarke', organisation: organisations.revox, avatarLayers: [{ src: assets.avatar('a156c') }], unread: 3, wallpaperFilter: 'hue-rotate(-28deg) saturate(1.15)' },
+    { id: 'melisa', role: 'nurse', firstName: 'Melisa', lastName: 'Fernando', organisation: organisations.mediTrust, avatarLayers: [base, { src: assets.avatar('5397d') }], unread: 12, wallpaperFilter: 'hue-rotate(38deg)' },
+    { id: 'ethan', role: 'secretary', firstName: 'Ethan', lastName: 'Brooks', organisation: organisations.mediTrust, avatarLayers: [{ src: assets.avatar('d8211') }], unread: 1, wallpaperFilter: 'hue-rotate(115deg) saturate(0.9)' },
+    { id: 'shermila', role: 'accountant', firstName: 'Shermila', lastName: 'Silva', organisation: organisations.mediTrust, avatarLayers: [base, { src: assets.avatar('38800') }], unread: 0, wallpaperFilter: 'hue-rotate(-70deg)' },
+    { id: 'benjamin', role: 'doctor', firstName: 'Benjamin', lastName: 'Cole', organisation: organisations.origin, avatarLayers: [base, { src: assets.avatar('75f92') }], unread: 5, wallpaperFilter: 'hue-rotate(170deg)' },
+    { id: 'liam-c', role: 'doctor', firstName: 'Liam', lastName: 'Carter', organisation: organisations.mediTrust, avatarLayers: [base], unread: 0 },
+    { id: 'liam-n', role: 'nurse', firstName: 'Liam', lastName: 'Nguyen', organisation: organisations.mediTrust, avatarLayers: [{ src: assets.avatar('b8f19') }], unread: 7, wallpaperFilter: 'saturate(0.6)' },
+    { id: 'noah', role: 'secretary', firstName: 'Noah', lastName: 'Kim', organisation: organisations.revox, avatarLayers: [{ src: assets.avatar('d8211') }], unread: 0 },
+    { id: 'ava', role: 'accountant', firstName: 'Ava', lastName: 'Patel', organisation: organisations.origin, avatarLayers: [{ src: assets.avatar('b8f19') }], unread: 4 },
   ];
   const n = Math.max(1, Math.min(count, all.length));
   return all.slice(0, n).map((a, i) => ({
