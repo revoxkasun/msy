@@ -512,10 +512,11 @@ describe('Patients app', () => {
     expect(chips.getByRole('button', { name: 'Book a follow-up for the chest pain admission' })).toBeInTheDocument();
     await user.click(chips.getByRole('button', { name: 'Call Amara about the HbA1c result' }));
 
-    // She reads the person summary, then each episode, and the card she reads glows.
+    // She reads the person summary, then every episode at once: the cards blink together.
     await waitFor(() => expect(screen.getByRole('region', { name: 'Person summary' })).toHaveClass('is-scanning'));
     expect(chat.getByRole('textbox', { name: 'Message Cara' })).toHaveAttribute('placeholder', 'Cara is working…');
-    await waitFor(() => expect(eoc(/^Chest pain admission/)).toHaveClass('is-scanning'), SLOW);
+    await waitFor(() => expect(eoc(/^Chest pain admission/)).toHaveClass('is-reading'), SLOW);
+    expect(eoc(/^Knee replacement/)).toHaveClass('is-reading');
     expect(await chat.findByText('Type 2 diabetes: 1 needs review', {}, SLOW)).toBeInTheDocument();
 
     // The draft glows at the end of the episode's touchpoints, and waits in the chat.

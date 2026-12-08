@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
 import type { Patient } from './data';
 import { IconArrow, IconCheck, IconClose, IconSend } from './icons';
-import { draftTouchpoint, eocNote, pickEoc, suggestions, wantsTouchpoint, type Draft } from './minion';
+import { draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsTouchpoint, type Draft } from './minion';
 import type { RecordRef } from './records';
 
 /** A canned answer from what is on the canvas. */
@@ -51,6 +51,8 @@ const PACE = (import.meta as { env?: { MODE?: string } }).env?.MODE === 'test' ?
 export const SCAN_MS = 1100 * PACE;
 /** Time she spends writing the draft. */
 const DRAFT_MS = 1900 * PACE;
+/** Reading every episode at once is quick: the cards blink together. */
+const READ_ALL_MS = 800 * PACE;
 
 interface Props {
   patient: Patient | null;
@@ -140,15 +142,18 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     const scan = push({ from: 'minion', kind: 'scan', steps: [], finished: false });
     const step = (s: string) => patch(scan, (m) => (m.kind === 'scan' ? ({ ...m, steps: [...m.steps.map((x) => ({ ...x, done: true })), { text: s, done: false }] } as Message) : m));
 
-    // The person first, then each episode of care.
-    const cards = [{ id: 'summary', text: `Reading ${p.name.split(' ')[0]}’s summary` }, ...p.eocs.map((e) => ({ id: e.id, text: `${e.title}: ${eocNote(e)}` }))];
-    cards.forEach((c, i) =>
-      at(i * SCAN_MS, () => {
-        canvasRef.current.scan(c.id);
-        step(c.text);
-      }),
-    );
-    const t = cards.length * SCAN_MS;
+    // The person first, then every episode of care at once: the cards blink together.
+    const first = p.name.split(' ')[0];
+    at(0, () => {
+      canvasRef.current.scan('summary');
+      step(`Reading ${first}’s summary`);
+    });
+    at(SCAN_MS, () => {
+      canvasRef.current.scan(EVERY_EOC);
+      step(`Reading ${p.eocs.length} episode${p.eocs.length === 1 ? '' : 's'} of care`);
+      p.eocs.forEach((e) => step(`${e.title}: ${eocNote(e)}`));
+    });
+    const t = SCAN_MS + READ_ALL_MS;
     at(t, () => {
       canvasRef.current.scan(eoc.id);
       canvasRef.current.select(eoc.id);

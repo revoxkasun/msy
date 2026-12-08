@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { money, needsYou, patientNeedsYou, PEOPLE, SPECIALTY_LABEL, touchpointCount, type EOC, type Patient, type Person, type Specialty, type Touchpoint, type TouchpointKind } from './data';
 import { totals, type RecordDoc } from './records';
-import type { Draft } from './minion';
+import { EVERY_EOC, type Draft } from './minion';
 import { moveFocus } from './Menu';
 import {
   IconAlertCircle,
@@ -497,7 +497,7 @@ function SummaryNode({ patient, doc, y, scanning, open, onOpen }: { patient: Pat
   );
 }
 
-function EOCNode({ eoc, x, y, selected, glow, open, scanning, onSelect, onOpen }: { eoc: EOC; x: number; y: number; selected: boolean; glow?: boolean; open?: boolean; scanning: boolean; onSelect: () => void; onOpen: () => void }) {
+function EOCNode({ eoc, x, y, selected, glow, open, scanning, reading, onSelect, onOpen }: { eoc: EOC; x: number; y: number; selected: boolean; glow?: boolean; open?: boolean; scanning: boolean; reading?: boolean; onSelect: () => void; onOpen: () => void }) {
   const waiting = needsYou(eoc);
   const scheduled = eoc.touchpoints.filter((t) => t.status === 'scheduled').length;
   const Icon = SPECIALTY_ICON[eoc.specialty];
@@ -505,7 +505,7 @@ function EOCNode({ eoc, x, y, selected, glow, open, scanning, onSelect, onOpen }
     <>
     <button
       type="button"
-      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}${glow ? ' is-new' : ''}`}
+      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${reading ? ' is-reading' : ''}${open ? ' is-open' : ''}${glow ? ' is-new' : ''}`}
       style={{ left: x, top: y, width: EOC_COL.w, height: EOC_COL.h }}
       aria-pressed={selected}
       aria-label={`${eoc.title}, ${eoc.status === 'active' ? 'active' : 'closed'} episode of care${waiting ? `, ${waiting} needs you` : ''}. Show touchpoints`}
@@ -860,7 +860,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           )}
           <path d={summaryLink} className={`pt-link is-active${thread?.kind === 'summary' ? ' pt-link--thread' : ''}`} />
           {eocLinks.map((d, i) => (
-            <path key={`e${i}`} d={d} className={`pt-link${L.eocs[i].eoc === selected ? ' is-active' : ''}${thread?.kind === 'eoc' && thread.i === i ? ' pt-link--thread' : ''}`} />
+            <path key={`e${i}`} d={d} className={`pt-link${L.eocs[i].eoc === selected ? ' is-active' : ''}${thread?.kind === 'eoc' && thread.i === i ? ' pt-link--thread' : ''}${scanId === EVERY_EOC ? ' pt-link--read' : ''}`} />
           ))}
           {tpLinks.map((d, i) => {
             const id = L.touchpoints[i].tp.id;
@@ -886,7 +886,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
         <SummaryNode patient={patient} doc={profile} y={L.summaryY} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} />
 
         {L.eocs.map(({ eoc, x, y }) => (
-          <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
+          <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id} reading={scanId === EVERY_EOC} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
         ))}
         {patient.eocs.length === 0 && (
           <div className="pt-node pt-node--placeholder" style={{ left: EOC_COL.x, top: L.eocY, width: EOC_COL.w, height: EOC_COL.h }}>

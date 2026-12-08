@@ -110,3 +110,6 @@ export function suggestions(p: Patient): string[] {
   out.push('What needs me today?');
   return out.slice(0, 4);
 }
+
+/** The scan id that lights every episode of care at once, while Cara reads them together. */
+export const EVERY_EOC = '*eocs';
