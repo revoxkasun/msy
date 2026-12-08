@@ -5,6 +5,7 @@ import { EVERY_EOC, type Draft } from './minion';
 import { FULL_ACCESS, type Access } from './access';
 import { moveFocus } from './Menu';
 import { PatientAvatar } from './PatientAvatar';
+import { MinionOrb } from './MinionOrb';
 import {
   IconAlertCircle,
   IconArrow,
@@ -911,7 +912,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           </svg>
         )}
         {orbPaths.map((d) => (
-          <span key={d} className="pt-cara-orb" style={{ offsetPath: `path('${d}')` }} aria-hidden="true" />
+          <MinionOrb key={d} size={14} busy className="pt-cara-orb" style={{ offsetPath: `path('${d}')` }} />
         ))}
 
         <PatientNode patient={patient} y={L.patientY} h={L.patientH} access={access} outstanding={totals(profile.sections.billing?.items ?? []).outstanding} />

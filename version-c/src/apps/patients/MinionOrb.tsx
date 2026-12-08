@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 
 /*
  * Cara's animated orb: a port of the "minions" orb from Maisey Orb Studio
@@ -263,7 +263,7 @@ class OrbRenderer {
 let renderer: OrbRenderer | null = null;
 
 /** Cara's avatar: the studio's minion orb, always animating. `busy` twists it while she works. */
-export function MinionOrb({ size, busy = false, className = '' }: { size: number; busy?: boolean; className?: string }) {
+export function MinionOrb({ size, busy = false, className = '', style }: { size: number; busy?: boolean; className?: string; style?: CSSProperties }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const sub = useRef<Sub | null>(null);
   const busyRef = useRef(busy);
@@ -290,5 +290,5 @@ export function MinionOrb({ size, busy = false, className = '' }: { size: number
     if (sub.current) sub.current.busy = busy;
   }, [busy]);
 
-  return <canvas ref={ref} className={`pt-orb ${className}`} style={{ width: size, height: size }} aria-hidden="true" />;
+  return <canvas ref={ref} className={`pt-orb ${className}`} style={{ ...style, width: size, height: size }} aria-hidden="true" />;
 }
