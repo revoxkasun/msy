@@ -252,6 +252,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   /** Cara on the canvas: the card she is reading, her draft, and the touchpoint she just added. */
   const [caraScan, setCaraScan] = useState<string | null>(null);
   const [caraGhost, setCaraGhost] = useState<Draft | null>(null);
+  const [caraGhostEoc, setCaraGhostEoc] = useState<EOC | null>(null);
   const [caraGlow, setCaraGlow] = useState<string | null>(null);
   const [caraWorking, setCaraWorking] = useState(false);
   /** How much of the window Cara's panel covers on a small screen. */
@@ -460,6 +461,16 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
       setInline(null);
     },
     ghost: setCaraGhost,
+    ghostEoc: setCaraGhostEoc,
+    addEoc: (e) => {
+      if (!patient) return;
+      update(patient.id, (p) => ({ eocs: [e, ...p.eocs] }));
+      // The new episode shows its first touchpoint.
+      setOpenEoc((o) => ({ ...o, [patient.id]: e.id }));
+      setCaraGlow(e.id);
+      later(() => setCaraGlow((g) => (g === e.id ? null : g)), 2600);
+      showToast(`${e.title} opened`);
+    },
     working: setCaraWorking,
     add: (d) => {
       if (!patient) return;
@@ -632,7 +643,8 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
             </header>
 
               <PatientCanvas
-                patient={access.episodes ? patient : { ...patient, eocs: [] }}
+                patient={!access.episodes ? { ...patient, eocs: [] } : caraOpenFor(minionOpen) && caraGhostEoc ? { ...patient, eocs: [caraGhostEoc, ...patient.eocs] } : patient}
+                ghostEocId={caraOpenFor(minionOpen) ? caraGhostEoc?.id ?? null : null}
                 access={access}
                 profile={forAccess(docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient), access)}
                 selectedId={eocId}

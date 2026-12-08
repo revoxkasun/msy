@@ -2,7 +2,7 @@
  * Cara, the Care Minion: reading a request, choosing the episode of care it is
  * about, and drafting the touchpoint. Rules only; the demo has no model.
  */
-import { needsYou, type EOC, type Patient, type Specialty, type Touchpoint, type TouchpointKind } from './data';
+import { needsYou, PEOPLE, SPECIALTY_LABEL, type EOC, type Patient, type Specialty, type Touchpoint, type TouchpointKind } from './data';
 
 /** A touchpoint Cara has drafted, waiting for you to add it. */
 export interface Draft {
@@ -20,7 +20,7 @@ const KEYWORDS: Record<Specialty, string[]> = {
   endocrinology: ['diabetes', 'diabetic', 'hba1c', 'sugar', 'glucose', 'metformin', 'diet'],
   cardiology: ['blood pressure', 'bp', 'hypertension', 'lisinopril', 'kidney', 'egfr'],
   orthopaedics: ['knee', 'hip', 'physio', 'fracture', 'rehab', 'haemoglobin', 'hemoglobin', 'wound', 'frame'],
-  respiratory: ['copd', 'oxygen', 'breath', 'breathing', 'inhaler', 'blood gas', 'lung', 'spo2', 'prednisolone'],
+  respiratory: ['copd', 'oxygen', 'breath', 'breathing', 'breathless', 'breathlessness', 'asthma', 'cough', 'wheeze', 'inhaler', 'blood gas', 'lung', 'spo2', 'prednisolone'],
 };
 
 const words = (s: string) =>
@@ -113,3 +113,47 @@ export function suggestions(p: Patient): string[] {
 
 /** The scan id that lights every episode of care at once, while Cara reads them together. */
 export const EVERY_EOC = '*eocs';
+
+/** Asking Cara to open a new episode of care, rather than add to one. */
+export const wantsEpisode = (text: string) => /\b(episode|eoc|referral|refer)\b/i.test(text) && /\b(open|start|create|new|add|refer|referral)\b/i.test(text);
+
+/** The specialty a request is about, from its words. */
+export function pickSpecialty(text: string): Specialty | null {
+  const t = ` ${text.toLowerCase()} `;
+  let best: Specialty | null = null;
+  let score = 0;
+  for (const [sp, keys] of Object.entries(KEYWORDS) as [Specialty, string[]][]) {
+    const s = keys.filter((k) => new RegExp(`\\b${k}\\b`).test(t)).length + (new RegExp(`\\b${sp.slice(0, 6)}`).test(t) ? 1 : 0);
+    if (s > score) {
+      score = s;
+      best = sp;
+    }
+  }
+  return best;
+}
+
+/** Who usually leads an episode in each area. */
+const LEAD: Record<Specialty, keyof typeof PEOPLE> = { acute: 'nadia', cardiology: 'nadia', endocrinology: 'arjun', respiratory: 'james', orthopaedics: 'sofia' };
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The episode Cara drafts for a request, with a first visit booked. */
+export function draftEpisode(p: Patient, text: string): EOC {
+  const specialty = pickSpecialty(text) ?? 'acute';
+  const lead = PEOPLE[LEAD[specialty]];
+  // "…for her breathlessness, …" → "Breathlessness"
+  const about = text.match(/\bfor (?:her |his |their |the |a |an )?([a-z][a-z0-9 -]{2,40}?)(?:[,.;]| and | with | to |$)/i)?.[1]?.trim();
+  const title = about ? cap(about) : `${SPECIALTY_LABEL[specialty]} review`;
+  const first = p.name.split(' ')[0];
+  const id = `e-cara-${++n}`;
+  return {
+    id,
+    title,
+    specialty,
+    lead,
+    status: 'active',
+    summary: `New referral: ==${title.toLowerCase()}==. ${first} to see ${lead.short}.`,
+    since: new Date().toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
+    touchpoints: [{ id: `${id}-t1`, kind: 'visit', title: 'First review', detail: `First ${SPECIALTY_LABEL[specialty].toLowerCase()} review for ==${title.toLowerCase()}==`, status: 'scheduled', when: pickWhen(text, 'visit'), by: lead }],
+  };
+}

@@ -522,7 +522,7 @@ function SummaryNode({ patient, rows, y, h, scanning, open, onOpen }: { patient:
   );
 }
 
-function EOCNode({ eoc, x, y, selected, glow, open, scanning, onSelect, onOpen }: { eoc: EOC; x: number; y: number; selected: boolean; glow?: boolean; open?: boolean; scanning: boolean; onSelect: () => void; onOpen: () => void }) {
+function EOCNode({ eoc, x, y, selected, glow, open, scanning, ghost, onSelect, onOpen }: { eoc: EOC; x: number; y: number; selected: boolean; glow?: boolean; open?: boolean; scanning: boolean; ghost?: boolean; onSelect: () => void; onOpen: () => void }) {
   const waiting = needsYou(eoc);
   const scheduled = eoc.touchpoints.filter((t) => t.status === 'scheduled').length;
   const Icon = SPECIALTY_ICON[eoc.specialty];
@@ -530,12 +530,12 @@ function EOCNode({ eoc, x, y, selected, glow, open, scanning, onSelect, onOpen }
     <>
     <button
       type="button"
-      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}${glow ? ' is-new' : ''}`}
+      className={`pt-node pt-node--eoc pt-node--${eoc.specialty}${selected ? ' is-selected' : ''}${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}${glow ? ' is-new' : ''}${ghost ? ' is-ghost' : ''}`}
       style={{ left: x, top: y, width: EOC_COL.w, height: EOC_COL.h }}
       aria-pressed={selected}
-      aria-label={`${eoc.title}, ${eoc.status === 'active' ? 'active' : 'closed'} episode of care${waiting ? `, ${waiting} needs you` : ''}. Show touchpoints`}
-      onClick={onSelect}
-      onDoubleClick={onOpen}
+      aria-label={ghost ? `Draft episode by Cara: ${eoc.title}` : `${eoc.title}, ${eoc.status === 'active' ? 'active' : 'closed'} episode of care${waiting ? `, ${waiting} needs you` : ''}. Show touchpoints`}
+      onClick={ghost ? undefined : onSelect}
+      onDoubleClick={ghost ? undefined : onOpen}
     >
       <span className="pt-node__head">
         <span className="pt-node__icon" aria-hidden="true">
@@ -547,7 +547,7 @@ function EOCNode({ eoc, x, y, selected, glow, open, scanning, onSelect, onOpen }
             {SPECIALTY_LABEL[eoc.specialty]} · {eoc.lead.short}
           </span>
         </span>
-        {eoc.status === 'active' ? <Badge tone="blue">Active</Badge> : <Badge tone="green">Closed</Badge>}
+        {ghost ? <span className="pt-badge pt-badge--cara">Draft</span> : eoc.status === 'active' ? <Badge tone="blue">Active</Badge> : <Badge tone="green">Closed</Badge>}
       </span>
       <span className="pt-node__desc">
         <Mini person={eoc.lead} />
@@ -652,6 +652,8 @@ interface CanvasProps {
   /** Cara: the card she is reading ('summary' or an episode id), her draft, and the touchpoint she just added. */
   scanId?: string | null;
   ghost?: Draft | null;
+  /** Cara's draft episode: listed first in the patient's episodes, glowing until you add it. */
+  ghostEocId?: string | null;
   glowId?: string | null;
   /** Cara is generating: an orb travels the line to the card she's on, and that line animates. */
   generating?: boolean;
@@ -672,7 +674,7 @@ interface CanvasProps {
  * Episode of Care, and the chosen episode's touchpoints. Drag the empty space
  * to pan; scroll to pan, ⌘/Ctrl + scroll or the controls to zoom.
  */
-export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd, access = FULL_ACCESS }: CanvasProps) {
+export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, ghostEocId = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd, access = FULL_ACCESS }: CanvasProps) {
   const [addAt, setAddAt] = useState<{ x: number; y: number } | null>(null);
   const closeAdd = useCallback(() => setAddAt(null), []);
   // Another patient: the menu goes.
@@ -820,7 +822,8 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
   // Cara's orb: along the line to the card she is reading, or to her draft.
   const scanEoc = L.eocs.findIndex((e) => e.eoc.id === scanId);
   const ghostAt = ghost ? L.touchpoints.findIndex((t) => t.tp.id === ghost.tp.id) : -1;
-  const thread = !generating ? null : ghostAt >= 0 ? { kind: 'tp', i: ghostAt } : scanId === 'summary' ? { kind: 'summary', i: 0 } : scanEoc >= 0 ? { kind: 'eoc', i: scanEoc } : null;
+  const ghostEocAt = ghostEocId ? L.eocs.findIndex((e) => e.eoc.id === ghostEocId) : -1;
+  const thread = !generating ? null : ghostAt >= 0 ? { kind: 'tp', i: ghostAt } : ghostEocAt >= 0 ? { kind: 'eoc', i: ghostEocAt } : scanId === 'summary' ? { kind: 'summary', i: 0 } : scanEoc >= 0 ? { kind: 'eoc', i: scanEoc } : null;
   const orbPath = !thread ? null : thread.kind === 'tp' ? tpLinks[thread.i] : thread.kind === 'summary' ? summaryLink : eocLinks[thread.i];
   // Reading every episode at once: an orb travels each line to them, together.
   const readAll = generating && !ghost && scanId === EVERY_EOC;
@@ -891,7 +894,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           )}
           <path d={summaryLink} className={`pt-link is-active${thread?.kind === 'summary' ? ' pt-link--thread' : ''}`} />
           {eocLinks.map((d, i) => (
-            <path key={`e${i}`} d={d} className={`pt-link${L.eocs[i].eoc === selected ? ' is-active' : ''}${(thread?.kind === 'eoc' && thread.i === i) || readAll ? ' pt-link--thread' : ''}`} />
+            <path key={`e${i}`} d={d} className={`pt-link${L.eocs[i].eoc === selected ? ' is-active' : ''}${(thread?.kind === 'eoc' && thread.i === i) || readAll ? ' pt-link--thread' : ''}${L.eocs[i].eoc.id === ghostEocId ? ' pt-link--cara' : ''}`} />
           ))}
           {tpLinks.map((d, i) => {
             const id = L.touchpoints[i].tp.id;
@@ -923,7 +926,7 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
         <SummaryNode patient={patient} rows={rows} y={L.summaryY} h={L.summaryH} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} />
 
         {L.eocs.map(({ eoc, x, y }) => (
-          <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id || scanId === EVERY_EOC} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
+          <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id || scanId === EVERY_EOC} ghost={eoc.id === ghostEocId} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
         ))}
         {patient.eocs.length === 0 && access.episodes && (
           <div className="pt-node pt-node--placeholder" style={{ left: EOC_COL.x, top: L.eocY, width: EOC_COL.w, height: EOC_COL.h }}>

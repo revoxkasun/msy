@@ -630,6 +630,28 @@ describe('Patients app', () => {
     expect(await chat.findByText(/is shared with you, so I can’t add to it/)).toBeInTheDocument();
   }, 10000);
 
+  it('Cara opens a new episode of care: she checks the episodes, drafts one, and opens it when you confirm', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /Cara, Care Minion/ }));
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), 'Open a new episode for her breathlessness, refer to respiratory{Enter}');
+    await waitFor(() => expect(eoc(/^Chest pain admission/)).toHaveClass('is-scanning'), SLOW);
+    expect(await chat.findByText('None covers breathlessness', {}, SLOW)).toBeInTheDocument();
+
+    // The draft glows first in the episodes, and waits in the chat.
+    const draft = await chat.findByRole('listitem', { name: 'Draft episode: Breathlessness' }, { timeout: 5000 });
+    expect(screen.getByRole('button', { name: 'Draft episode by Cara: Breathlessness' })).toHaveClass('is-ghost');
+    expect(within(draft).getByText(/^Respiratory · Lead Dr/)).toBeInTheDocument();
+
+    await user.click(within(draft).getByRole('button', { name: 'Open episode' }));
+    expect(screen.queryByRole('button', { name: /^Draft episode by Cara/ })).not.toBeInTheDocument();
+    const added = eoc(/^Breathlessness, active episode of care/);
+    expect(added).toHaveClass('is-new');
+    expect(added).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Appointment: First review. Open' })).toBeInTheDocument();
+    expect(within(draft).getByText('Episode opened')).toBeInTheDocument();
+  }, 10000);
+
   it('Cara can be stopped mid-flow, and nothing is added', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /Cara, Care Minion/ }));

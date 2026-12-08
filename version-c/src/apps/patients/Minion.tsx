@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
-import type { Patient } from './data';
+import { SPECIALTY_LABEL, type EOC, type Patient } from './data';
 import { IconArrow, IconCheck, IconChevron, IconClose, IconSend } from './icons';
-import { draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsTouchpoint, type Draft } from './minion';
+import { draftEpisode, draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsEpisode, wantsTouchpoint, type Draft } from './minion';
 import type { RecordRef } from './records';
 
 /** A canned answer from what is on the canvas. */
@@ -22,7 +22,8 @@ type Message =
   | { id: number; from: 'me'; kind: 'me'; text: string }
   | { id: number; from: 'minion'; kind: 'text'; text: string; done?: boolean }
   | { id: number; from: 'minion'; kind: 'scan'; steps: Step[]; finished: boolean; summary?: string; open?: boolean }
-  | { id: number; from: 'minion'; kind: 'draft'; draft: Draft; eocTitle: string; state: 'pending' | 'added' | 'cancelled' };
+  | { id: number; from: 'minion'; kind: 'draft'; draft: Draft; eocTitle: string; state: 'pending' | 'added' | 'cancelled' }
+  | { id: number; from: 'minion'; kind: 'episode'; eoc: EOC; state: 'pending' | 'added' | 'cancelled' };
 
 /** A message before it has an id. */
 type NewMessage = Message extends infer M ? (M extends Message ? Omit<M, 'id'> : never) : never;
@@ -37,6 +38,10 @@ export interface CaraCanvas {
   ghost: (d: Draft | null) => void;
   /** Cara is generating: the line she travels animates; it stops when she's done. */
   working: (on: boolean) => void;
+  /** Cara's draft episode, glowing at the top of the episodes, or none. */
+  ghostEoc: (e: EOC | null) => void;
+  /** Add the draft episode as a real one. */
+  addEoc: (e: EOC) => void;
   /** Add the draft as a real touchpoint. */
   add: (d: Draft) => void;
   open: (r: RecordRef) => void;
@@ -94,7 +99,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       from: 'minion',
       kind: 'text',
       text: first
-        ? `Hi, I’m Cara. I can read ${first}’s episodes of care and add touchpoints for you. Try one of these, or ask me in your own words.`
+        ? `Hi, I’m Cara. I can read ${first}’s episodes of care, open new ones and add touchpoints for you. Try one of these, or ask me in your own words.`
         : 'Hi, I’m Cara, the Care Minion. Open a patient and I’ll help with it.',
     },
   ]);
@@ -114,6 +119,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       timers.current.forEach(clearTimeout);
       canvasRef.current.scan(null);
       canvasRef.current.ghost(null);
+      canvasRef.current.ghostEoc(null);
       canvasRef.current.working(false);
     },
     [],
@@ -175,12 +181,61 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     });
   };
 
+  // A new episode: read the person and every episode, see none covers it, then draft one.
+  const episodeFlow = (p: Patient, text: string) => {
+    const e = draftEpisode(p, text);
+    const first = p.name.split(' ')[0];
+    setBusy(true);
+    canvasRef.current.working(true);
+    canvasRef.current.select(null);
+    canvasRef.current.ghost(null);
+    canvasRef.current.ghostEoc(null);
+    const scan = push({ from: 'minion', kind: 'scan', steps: [], finished: false });
+    const step = (s: string) => patch(scan, (m) => (m.kind === 'scan' ? ({ ...m, steps: [...m.steps.map((x) => ({ ...x, done: true })), { text: s, done: false }] } as Message) : m));
+    at(0, () => {
+      canvasRef.current.scan('summary');
+      step(`Reading ${first}’s summary`);
+    });
+    at(SCAN_MS, () => {
+      canvasRef.current.scan(EVERY_EOC);
+      step(`Checking ${p.eocs.length} episode${p.eocs.length === 1 ? '' : 's'} of care`);
+    });
+    const t = SCAN_MS + READ_ALL_MS;
+    at(t, () => {
+      canvasRef.current.scan(null);
+      step(`None covers ${e.title.toLowerCase()}`);
+    });
+    at(t + SCAN_MS * 0.6, () => {
+      canvasRef.current.ghostEoc(e);
+      step(`Drafting a ${SPECIALTY_LABEL[e.specialty].toLowerCase()} episode, led by ${e.lead.short}`);
+    });
+    at(t + SCAN_MS * 0.6 + DRAFT_MS, () => {
+      const summary = `Read ${first}’s ${p.eocs.length} episodes · drafted ${e.title}`;
+      patch(scan, (m) => (m.kind === 'scan' ? { ...m, finished: true, summary, steps: m.steps.map((x) => ({ ...x, done: true })) } : m));
+      push({ from: 'minion', kind: 'episode', eoc: e, state: 'pending' });
+      canvasRef.current.working(false);
+      setBusy(false);
+    });
+  };
+
+  const confirmEpisode = (m: Extract<Message, { kind: 'episode' }>) => {
+    canvasRef.current.ghostEoc(null);
+    canvasRef.current.addEoc(m.eoc);
+    patch(m.id, (x) => ({ ...x, state: 'added' }) as Message);
+  };
+  const cancelEpisode = (m: Extract<Message, { kind: 'episode' }>) => {
+    canvasRef.current.ghostEoc(null);
+    patch(m.id, (x) => ({ ...x, state: 'cancelled' }) as Message);
+    say('Okay, I didn’t open it.');
+  };
+
   // Stop mid-flow: nothing is added, and the canvas goes back to how it was.
   const stop = () => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     canvasRef.current.scan(null);
     canvasRef.current.ghost(null);
+    canvasRef.current.ghostEoc(null);
     canvasRef.current.working(false);
     setBusy(false);
     setMessages((ms) => ms.map((m) => (m.kind === 'scan' && !m.finished ? { ...m, finished: true, summary: 'Stopped', steps: m.steps.filter((x) => x.done) } : m)));
@@ -194,6 +249,10 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     setAsked((a) => [...a, text]);
     push({ from: 'me', kind: 'me', text });
     if (!patient) return at(300, () => say('Open a patient and I’ll look at it for you.'));
+    if (wantsEpisode(text)) {
+      if (readOnly) return at(300, () => say(`${patient.name} is shared with you, so I can’t open an episode. Ask the owner.`));
+      return episodeFlow(patient, text);
+    }
     if (wantsTouchpoint(text)) {
       if (readOnly) return at(300, () => say(`${patient.name} is shared with you, so I can’t add to it. Ask the owner to add the touchpoint.`));
       return createFlow(patient, text);
@@ -212,7 +271,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     say('Okay, I didn’t add it.');
   };
 
-  const pending = messages.some((m) => m.kind === 'draft' && m.state === 'pending');
+  const pending = messages.some((m) => (m.kind === 'draft' || m.kind === 'episode') && m.state === 'pending');
   const showChips = patient && !busy && !pending;
 
   return (
@@ -263,6 +322,43 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
                 ))}
               </li>
             );
+          if (m.kind === 'episode') {
+            const e = m.eoc;
+            const tp = e.touchpoints[0];
+            return (
+              <li key={m.id} className={`pt-cara-draft is-${m.state}`} aria-label={`Draft episode: ${e.title}`}>
+                <span className="pt-cara-draft__label">{m.state === 'added' ? 'Episode opened' : m.state === 'cancelled' ? 'Cancelled' : 'New episode of care · draft'}</span>
+                <strong className="pt-cara-draft__title">{e.title}</strong>
+                <span className="pt-cara-draft__detail">
+                  <Highlighted text={e.summary} />
+                </span>
+                <span className="pt-cara-draft__meta">
+                  {SPECIALTY_LABEL[e.specialty]} · Lead {e.lead.short}
+                  {tp && ` · ${tp.title} ${tp.when.toLowerCase()}`}
+                </span>
+                {m.state === 'pending' && (
+                  <span className="pt-cara-draft__actions">
+                    <button type="button" className="pt-button pt-button--small" onClick={() => cancelEpisode(m)}>
+                      Cancel
+                    </button>
+                    <button type="button" className="pt-button pt-button--small pt-button--primary" onClick={() => confirmEpisode(m)}>
+                      Open episode
+                    </button>
+                  </span>
+                )}
+                {m.state === 'added' && (
+                  <span className="pt-cara-draft__actions">
+                    <button type="button" className="pt-button pt-button--small" onClick={() => canvasRef.current.open({ kind: 'eoc', eocId: e.id })}>
+                      Open
+                      <span className="pt-summary__tilt" aria-hidden="true">
+                        <IconArrow dir="up" size={13} />
+                      </span>
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          }
           if (m.kind === 'draft') {
             const tp = m.draft.tp;
             return (

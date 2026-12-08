@@ -190,7 +190,7 @@ function attachments(tp: Touchpoint): ListItem[] {
 const section = (id: string, title: string, kind: SectionKind, items: ListItem[], ago: number, now: number): Section => ({ id, title, kind, items, updatedAt: now - ago });
 
 /** An episode just added on the canvas: its cards start empty. */
-export const isNewEoc = (eoc: EOC) => eoc.id.startsWith('e-new-');
+export const isNewEoc = (eoc: EOC) => eoc.id.startsWith('e-new-') || eoc.id.startsWith('e-cara-');
 
 export function eocDoc(patient: Patient, eoc: EOC, now = Date.now()): RecordDoc {
   const fresh = isNewEoc(eoc);
@@ -200,7 +200,7 @@ export function eocDoc(patient: Patient, eoc: EOC, now = Date.now()): RecordDoc 
     section('team', 'Care team', 'team', [], ago(7 * DAY), now),
     section('summary', 'Summary', 'summary', [], ago(5 * MIN), now),
     section('touchpoints', 'Touchpoints', 'touchpoints', [], ago(2 * DAY), now),
-    section('log', 'Activity log', 'log', fresh ? [item('Opened this episode', 'From the patient canvas', 'Just now')] : eoc.touchpoints.map((t) => item(`Recorded ${t.title}`, `${eoc.title} · by ${t.by.short}`, t.when)), 0, now),
+    section('log', 'Activity log', 'log', fresh ? [item('Opened this episode', eoc.id.startsWith('e-cara-') ? 'Drafted by Cara, Care Minion' : 'From the patient canvas', 'Just now')] : eoc.touchpoints.map((t) => item(`Recorded ${t.title}`, `${eoc.title} · by ${t.by.short}`, t.when)), 0, now),
     section('plan', 'Care plan', 'checklist', fresh ? [] : clone(PLAN[eoc.specialty]), ago(3 * DAY), now),
     section('meds', 'Medications', 'list', fresh ? [] : clone(MEDS[eoc.specialty]), ago(14 * DAY), now),
     section('notes', 'Notes', 'list', fresh ? [] : clone(NOTES[eoc.specialty]), ago(DAY), now),
