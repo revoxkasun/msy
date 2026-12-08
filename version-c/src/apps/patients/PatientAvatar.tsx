@@ -21,7 +21,7 @@ const initials = (name: string) =>
     .join('');
 
 /** Profile picture: a gender wallpaper with the patient's age (initials if age isn't known). */
-export function PatientAvatar({ patient, size = 'md' }: { patient: Pick<Patient, 'id' | 'sex' | 'age' | 'name'>; size?: 'sm' | 'md' }) {
+export function PatientAvatar({ patient, size = 'md' }: { patient: Pick<Patient, 'id' | 'sex' | 'age' | 'name'>; size?: 'dot' | 'sm' | 'md' }) {
   const male = patient.sex === 'Male';
   return (
     <span
@@ -29,7 +29,7 @@ export function PatientAvatar({ patient, size = 'md' }: { patient: Pick<Patient,
       style={{ backgroundImage: `url(${wallpaperFor(patient)})` }}
       aria-hidden="true"
     >
-      {patient.age ? patient.age : initials(patient.name)}
+      {size === 'dot' ? null : patient.age ? patient.age : initials(patient.name)}
     </span>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type HTMLAttributes } from 'react
 import { useNow } from '../../components/useNow';
 import { PatientCanvas, type CanvasAdd } from './Canvas';
 import { Modal } from './Modal';
+import { PatientAvatar } from './PatientAvatar';
 import { accessFor, forAccess } from './access';
 import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
@@ -120,8 +121,15 @@ function PatientList({
         {shown.map((p) => (
           <li key={p.id} className={`pt-nav__item${p.id === selectedId ? ' is-active' : ''}`}>
             <button type="button" className="pt-nav__link" aria-current={p.id === selectedId ? 'page' : undefined} onClick={() => onSelect(p.id)}>
-              <span className="pt-nav__icon">{p.pinned ? <IconPin size={18} /> : <IconPerson size={18} />}</span>
+              <span className="pt-nav__icon">
+                <PatientAvatar patient={p} size="dot" />
+              </span>
               <span className="pt-nav__name">{p.name}</span>
+              {p.pinned && (
+                <span className="pt-nav__pinned" role="img" aria-label="Pinned">
+                  <IconPin size={14} />
+                </span>
+              )}
               <TagDots tags={p.tags} />
             </button>
             <button type="button" className="pt-nav__pin" aria-label={`${p.pinned ? 'Unpin' : 'Pin'} ${p.name}`} title={p.pinned ? 'Unpin' : 'Pin'} onClick={() => onTogglePin(p.id)}>
