@@ -273,3 +273,10 @@ export const IconSearch = (p: IconProps) => (
     <path d="m13 13 3.5 3.5" />
   </Icon>
 );
+
+export const IconCopy = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="7" y="7" width="9.5" height="9.5" rx="2" />
+    <path d="M13 7V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7" />
+  </Icon>
+);

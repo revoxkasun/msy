@@ -85,6 +85,20 @@ describe('Patients app', () => {
     expect(summary.getByRole('button', { name: /^Notes: 4 notes · Daughter visiting at 3pm/ })).toBeInTheDocument();
   });
 
+  it('phone numbers, addresses and cover numbers copy with a click', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Full record' }));
+    const contact = within(screen.getByRole('region', { name: 'Name & contact' }));
+    await user.click(contact.getByRole('button', { name: 'Copy phone: 0412 555 019' }));
+    expect(await navigator.clipboard.readText()).toBe('0412 555 019');
+    expect(contact.getByRole('button', { name: 'phone copied' })).toHaveAttribute('data-tip', 'Copied');
+
+    await user.click(within(screen.getByRole('region', { name: 'Addresses' })).getByRole('button', { name: /^Copy Home address/ }));
+    expect(await navigator.clipboard.readText()).toBe('14 Banksia Street, Glebe NSW 2037');
+    await user.click(within(screen.getByRole('region', { name: 'Additional contacts' })).getByRole('button', { name: /^Copy Nisha Perera phone/ }));
+    expect(await navigator.clipboard.readText()).toBe('0413 222 870');
+  });
+
   it('long cards on the patient record show a few items, then Show more', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Full record' }));

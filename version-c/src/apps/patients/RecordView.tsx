@@ -5,6 +5,7 @@ import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoi
 import {
   IconArrow,
   IconChevron,
+  IconCopy,
   IconCalendar,
   IconChat,
   IconCheck,
@@ -193,6 +194,42 @@ function FormButtons({ onCancel, save = 'Save' }: { onCancel: () => void; save?:
     </div>
   );
 }
+
+/** Click to copy: the value goes to the clipboard, and a tick shows for a moment. */
+function Copyable({ value, label, className = '', children }: { value: string; label: string; className?: string; children: ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  if (!value) return <>{children}</>;
+  return (
+    <button
+      type="button"
+      className={`pt-copy ${className}${copied ? ' is-copied' : ''}`}
+      aria-label={copied ? `${label} copied` : `Copy ${label}: ${value}`}
+      data-tip={copied ? 'Copied' : 'Copy'}
+      onClick={() => {
+        navigator.clipboard?.writeText(value).catch(() => undefined);
+        setCopied(true);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setCopied(false), 1400);
+      }}
+    >
+      {children}
+      <span className="pt-copy__icon" aria-hidden="true">
+        {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
+      </span>
+    </button>
+  );
+}
+
+const Wrap = ({ when, wrap, children }: { when: boolean; wrap: (c: ReactNode) => ReactNode; children: ReactNode }) => <>{when ? wrap(children) : children}</>;
+
+/** Rows you can copy, and what each copies: an address, a phone number, a cover number. */
+const COPY_ROW: Record<string, (it: ListItem) => string> = {
+  addresses: (it) => it.detail,
+  contacts: (it) => it.detail.split(' · ').pop() ?? '',
+  covers: (it) => it.detail.replace(/^No\.\s*/, ''),
+};
 
 /** On the patient's record: items shown per card before "Show more". */
 const PREVIEW = 2;
@@ -418,7 +455,9 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
               <dt>Since</dt>
               <dd>{eoc.since}</dd>
               <dt>MRN</dt>
-              <dd>{patient.mrn}</dd>
+              <dd>
+                <Copyable value={patient.mrn} label="MRN">{patient.mrn}</Copyable>
+              </dd>
             </dl>
             <p className="pt-box">
               <Highlighted text={eoc.summary} />
@@ -613,15 +652,23 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
               <dt>MRN</dt>
               <dd>{patient.mrn}</dd>
               <dt>Phone</dt>
-              <dd>{pr.phone || '—'}</dd>
+              <dd>
+                <Copyable value={pr.phone} label="phone">{pr.phone || '—'}</Copyable>
+              </dd>
               <dt>Email</dt>
-              <dd>{pr.email || '—'}</dd>
+              <dd>
+                <Copyable value={pr.email} label="email">{pr.email || '—'}</Copyable>
+              </dd>
               <dt>Address</dt>
-              <dd>{pr.address || '—'}</dd>
+              <dd>
+                <Copyable value={pr.address} label="address">{pr.address || '—'}</Copyable>
+              </dd>
               <dt>Language</dt>
               <dd>{pr.language || '—'}</dd>
               <dt>GP</dt>
-              <dd>{pr.gp || '—'}</dd>
+              <dd>
+                <Copyable value={pr.gp} label="GP">{pr.gp || '—'}</Copyable>
+              </dd>
               <dt>Allergies</dt>
               <dd>{patient.allergies.length ? patient.allergies.map((a) => <Pill key={a} tone="red">{a}</Pill>) : 'None known'}</dd>
             </dl>
@@ -805,6 +852,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                       onChange={() => setItems(s.id, (items) => items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)), [it.done ? 'Reopened' : 'Completed', it.title])}
                     />
                   )}
+                  <Wrap when={!!COPY_ROW[s.id]} wrap={(c) => <Copyable value={COPY_ROW[s.id](it)} label={`${it.title} ${s.id === 'contacts' ? 'phone' : s.id === 'covers' ? 'number' : 'address'}`} className="pt-copy--row">{c}</Copyable>}>
                   <span className="pt-row__main">
                     <span className="pt-row__title">
                       {it.title}
@@ -813,6 +861,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                     {it.detail && <span className="pt-row__detail">{it.detail}</span>}
                     {it.date && <span className="pt-row__mono">{it.date}</span>}
                   </span>
+                  </Wrap>
                   {it.open && (
                     <button type="button" className="pt-row__open" aria-label={`Open ${it.title}`} onClick={() => onOpen(it.open!)}>
                       <IconArrow dir="up" size={14} />
