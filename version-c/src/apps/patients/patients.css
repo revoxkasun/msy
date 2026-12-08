@@ -3480,3 +3480,51 @@ button.pt-crumb:hover {
   margin: 0;
 }
 
+
+/* Done: Cara's steps fold into one line; open it to see them. */
+.pt-cara-steps__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(0, 0, 0, 0.6);
+  text-align: left;
+}
+
+.pt-cara-steps__toggle .pt-cara-step__mark {
+  color: #fff;
+  background: var(--pt-good);
+  animation: none;
+}
+
+.pt-cara-steps__toggle .pt-cara-step__mark::after {
+  display: none;
+}
+
+.pt-cara-steps__chev {
+  display: grid;
+  flex: none;
+  color: rgba(0, 0, 0, 0.35);
+  transition: transform 200ms var(--pt-ease);
+}
+
+.pt-cara-steps__toggle[aria-expanded='true'] .pt-cara-steps__chev {
+  transform: rotate(180deg);
+}
+
+.pt-cara-steps__toggle[aria-expanded='true'] {
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+/* While Cara works, Send becomes Stop. */
+.pt-send--stop {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.pt-send__stop {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
 import type { Patient } from './data';
-import { IconArrow, IconCheck, IconClose, IconSend } from './icons';
+import { IconArrow, IconCheck, IconChevron, IconClose, IconSend } from './icons';
 import { draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsTouchpoint, type Draft } from './minion';
 import type { RecordRef } from './records';
 
@@ -21,7 +21,7 @@ interface Step {
 type Message =
   | { id: number; from: 'me'; kind: 'me'; text: string }
   | { id: number; from: 'minion'; kind: 'text'; text: string; done?: boolean }
-  | { id: number; from: 'minion'; kind: 'scan'; steps: Step[]; finished: boolean }
+  | { id: number; from: 'minion'; kind: 'scan'; steps: Step[]; finished: boolean; summary?: string; open?: boolean }
   | { id: number; from: 'minion'; kind: 'draft'; draft: Draft; eocTitle: string; state: 'pending' | 'added' | 'cancelled' };
 
 /** A message before it has an id. */
@@ -100,6 +100,8 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
   ]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  // Suggestions already asked drop out of the chips.
+  const [asked, setAsked] = useState<string[]>([]);
   const timers = useRef<number[]>([]);
   const nextId = useRef(1);
   const list = useRef<HTMLOListElement>(null);
@@ -165,17 +167,31 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       step(`Drafting a ${KIND_LABEL[draft.tp.kind].toLowerCase()}`);
     });
     at(t + SCAN_MS + DRAFT_MS, () => {
-      patch(scan, (m) => (m.kind === 'scan' ? { ...m, finished: true, steps: m.steps.map((x) => ({ ...x, done: true })) } : m));
+      const summary = `Read ${first}’s summary and ${p.eocs.length} episode${p.eocs.length === 1 ? '' : 's'} · best fit ${eoc.title}`;
+      patch(scan, (m) => (m.kind === 'scan' ? { ...m, finished: true, summary, steps: m.steps.map((x) => ({ ...x, done: true })) } : m));
       push({ from: 'minion', kind: 'draft', draft, eocTitle: eoc.title, state: 'pending' });
       canvasRef.current.working(false);
       setBusy(false);
     });
   };
 
+  // Stop mid-flow: nothing is added, and the canvas goes back to how it was.
+  const stop = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    canvasRef.current.scan(null);
+    canvasRef.current.ghost(null);
+    canvasRef.current.working(false);
+    setBusy(false);
+    setMessages((ms) => ms.map((m) => (m.kind === 'scan' && !m.finished ? { ...m, finished: true, summary: 'Stopped', steps: m.steps.filter((x) => x.done) } : m)));
+    say('Stopped. I didn’t add anything.');
+  };
+
   const send = (raw: string) => {
     const text = raw.trim();
     if (!text || busy) return;
     setInput('');
+    setAsked((a) => [...a, text]);
     push({ from: 'me', kind: 'me', text });
     if (!patient) return at(300, () => say('Open a patient and I’ll look at it for you.'));
     if (wantsTouchpoint(text)) {
@@ -189,7 +205,6 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     canvasRef.current.ghost(null);
     canvasRef.current.add(m.draft);
     patch(m.id, (x) => ({ ...x, state: 'added' }) as Message);
-    say(`Added ${m.draft.tp.title} to ${m.eocTitle}. It’s scheduled for ${m.draft.tp.when.toLowerCase()}.`, true);
   };
   const cancel = (m: Extract<Message, { kind: 'draft' }>) => {
     canvasRef.current.ghost(null);
@@ -226,8 +241,19 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
             );
           if (m.kind === 'scan')
             return (
-              <li key={m.id} className={`pt-cara-steps${m.finished ? ' is-finished' : ''}`} aria-label="Cara’s steps">
-                {m.steps.map((s, i) => (
+              <li key={m.id} className={`pt-cara-steps${m.finished ? ' is-finished' : ''}${m.finished && !m.open ? ' is-collapsed' : ''}`} aria-label="Cara’s steps">
+                {m.finished && m.summary && (
+                  <button type="button" className="pt-cara-steps__toggle" aria-expanded={!!m.open} onClick={() => patch(m.id, (x) => ({ ...x, open: !(x as { open?: boolean }).open }) as Message)}>
+                    <span className="pt-cara-step__mark is-done" aria-hidden="true">
+                      <IconCheck size={12} />
+                    </span>
+                    {m.summary}
+                    <span className="pt-cara-steps__chev" aria-hidden="true">
+                      <IconChevron size={14} />
+                    </span>
+                  </button>
+                )}
+                {(!m.finished || !m.summary || m.open) && m.steps.map((s, i) => (
                   <span key={i} className={`pt-cara-step${s.done ? ' is-done' : ''}`}>
                     <span className="pt-cara-step__mark" aria-hidden="true">
                       {s.done ? <IconCheck size={12} /> : null}
@@ -241,13 +267,14 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
             const tp = m.draft.tp;
             return (
               <li key={m.id} className={`pt-cara-draft is-${m.state}`} aria-label={`Draft touchpoint: ${tp.title}`}>
-                <span className="pt-cara-draft__label">{m.state === 'added' ? 'Added to the canvas' : m.state === 'cancelled' ? 'Cancelled' : 'New touchpoint · draft'}</span>
+                <span className="pt-cara-draft__label">{m.state === 'added' ? `Added to ${m.eocTitle}` : m.state === 'cancelled' ? 'Cancelled' : 'New touchpoint · draft'}</span>
                 <strong className="pt-cara-draft__title">{tp.title}</strong>
                 <span className="pt-cara-draft__detail">
                   <Highlighted text={tp.detail} />
                 </span>
                 <span className="pt-cara-draft__meta">
-                  {KIND_LABEL[tp.kind]} · {tp.when} · {m.eocTitle}
+                  {KIND_LABEL[tp.kind]} · {tp.when}
+                  {m.state !== 'added' && ` · ${m.eocTitle}`}
                 </span>
                 {m.state === 'pending' && (
                   <span className="pt-cara-draft__actions">
@@ -282,7 +309,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       </ol>
       {showChips && (
         <div className="pt-cara-chips" role="group" aria-label="Try asking">
-          {suggestions(patient).map((s) => (
+          {suggestions(patient).filter((s) => !asked.includes(s)).map((s) => (
             <button key={s} type="button" className="pt-cara-chip" onClick={() => send(s)}>
               {s}
             </button>
@@ -297,9 +324,15 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
         }}
       >
         <input aria-label="Message Cara" placeholder={busy ? 'Cara is working…' : 'Ask Cara…'} value={input} onChange={(e) => setInput(e.target.value)} />
-        <button type="submit" className="pt-send" aria-label="Send" disabled={!input.trim() || busy}>
-          <IconSend size={16} />
-        </button>
+        {busy ? (
+          <button type="button" className="pt-send pt-send--stop" aria-label="Stop" onClick={stop}>
+            <span className="pt-send__stop" aria-hidden="true" />
+          </button>
+        ) : (
+          <button type="submit" className="pt-send" aria-label="Send" disabled={!input.trim()}>
+            <IconSend size={16} />
+          </button>
+        )}
       </form>
     </div>
   );

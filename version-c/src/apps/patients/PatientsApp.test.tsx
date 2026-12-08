@@ -531,7 +531,14 @@ describe('Patients app', () => {
     expect(added).toHaveClass('is-new');
     expect(screen.queryByRole('button', { name: /^Draft by Cara/ })).not.toBeInTheDocument();
     expect(within(eoc(/^Type 2 diabetes/)).getByText('5')).toBeInTheDocument();
-    expect(chat.getByText('Added Follow-up call to Type 2 diabetes. It’s scheduled for tomorrow · 10:00.')).toBeInTheDocument();
+    expect(within(draft).getByText('Added to Type 2 diabetes')).toBeInTheDocument();
+
+    // Her steps fold into one line, and the chip she just did drops out.
+    const steps = chat.getByRole('button', { name: 'Read Amara’s summary and 4 episodes · best fit Type 2 diabetes' });
+    expect(chat.queryByText('Type 2 diabetes: 1 needs review')).not.toBeInTheDocument();
+    await user.click(steps);
+    expect(chat.getByText('Type 2 diabetes: 1 needs review')).toBeInTheDocument();
+    expect(chat.queryByRole('button', { name: 'Call Amara about the HbA1c result' })).not.toBeInTheDocument();
 
     // It opens like any touchpoint.
     await user.click(within(draft).getByRole('button', { name: /^Open/ }));
@@ -555,6 +562,21 @@ describe('Patients app', () => {
     await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), 'Book a physio review{Enter}');
     expect(await chat.findByText(/is shared with you, so I can’t add to it/)).toBeInTheDocument();
   }, 10000);
+
+  it('Cara can be stopped mid-flow, and nothing is added', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /Cara, Care Minion/ }));
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    await user.click(chat.getByRole('button', { name: 'Call Amara about the HbA1c result' }));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Person summary' })).toHaveClass('is-scanning'));
+    await user.click(chat.getByRole('button', { name: 'Stop' }));
+    expect(chat.getByText('Stopped. I didn’t add anything.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Person summary' })).not.toHaveClass('is-scanning');
+    expect(chat.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(chat.queryByRole('listitem', { name: /^Draft touchpoint/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Draft by Cara/ })).not.toBeInTheDocument();
+  });
 
   it('the red light closes the window', async () => {
     const { user, onClose } = setup();
