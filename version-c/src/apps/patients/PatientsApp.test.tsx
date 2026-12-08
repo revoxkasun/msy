@@ -304,11 +304,11 @@ describe('Patients app', () => {
     expect(screen.getByRole('menuitem', { name: 'Move to Trash' })).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('avatar stack shows at most 4 people then +N; it opens Share', async () => {
+  it('Share from the name menu lists the care team', async () => {
     const { user } = setup();
-    const team = screen.getByRole('button', { name: /Care team, 6 people/ });
-    expect(within(team).getByText('+2')).toBeInTheDocument();
-    await user.click(team);
+    expect(screen.queryByRole('button', { name: /^Care team,/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Charlotte Mitchell menu' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Share' }));
     const dialog = screen.getByRole('dialog', { name: 'Share Charlotte Mitchell' });
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(6);
     await user.keyboard('{Escape}');

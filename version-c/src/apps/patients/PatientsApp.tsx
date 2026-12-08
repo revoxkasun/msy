@@ -55,19 +55,6 @@ type Dialog = { kind: 'info' } | { kind: 'share' } | null;
 
 /* ------------------------------------------------------------------ */
 
-function AvatarStack({ people, max = 4 }: { people: { id: string; name: string; avatar: string }[]; max?: number }) {
-  const shown = people.slice(0, max);
-  const more = people.length - shown.length;
-  return (
-    <span className="pt-avatars" role="img" aria-label={`Care team: ${people.map((p) => p.name).join(', ')}`}>
-      {shown.map((p) => (
-        <img key={p.id} className="pt-avatar" src={p.avatar} alt="" />
-      ))}
-      {more > 0 && <span className="pt-avatar pt-avatar--more">+{more}</span>}
-    </span>
-  );
-}
-
 function Spinner() {
   return <span className="pt-spinner" aria-hidden="true" />;
 }
@@ -623,11 +610,6 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                   </div>
                 </div>
                 <div className="pt-header__actions">
-                  {patient.careTeam.length > 0 && (
-                    <button type="button" className="pt-avatars-btn" aria-label={`Care team, ${patient.careTeam.length} people. Share`} onClick={() => setDialog({ kind: owned ? 'share' : 'info' })}>
-                      <AvatarStack people={patient.careTeam} />
-                    </button>
-                  )}
                   <MenuButton label="Export" items={exportItems} align="right" className="pt-round-btn">
                     <IconExport size={18} />
                   </MenuButton>

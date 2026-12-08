@@ -545,21 +545,6 @@
   background: #0081e6;
 }
 
-.pt-avatars-btn {
-  padding: 3px;
-  border-radius: 999px;
-  transition: background-color 120ms ease;
-}
-
-.pt-avatars-btn:hover {
-  background: rgba(0, 0, 0, 0.05);
-}
-
-.pt-avatars {
-  display: inline-flex;
-  align-items: center;
-}
-
 .pt-avatar {
   width: 24px;
   height: 24px;
@@ -567,19 +552,6 @@
   object-fit: cover;
   background: #ccc;
   box-shadow: 0 0 0 2px #fff, inset 0 0 0 1px rgba(0, 0, 0, 0.14);
-}
-
-.pt-avatars .pt-avatar + .pt-avatar {
-  margin-left: -5.67px;
-}
-
-.pt-avatar--more {
-  display: inline-grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(0, 0, 0, 0.7);
-  background: #ececec;
 }
 
 .pt-round-btn {
