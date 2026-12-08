@@ -85,6 +85,27 @@ describe('Patients app', () => {
     expect(summary.getByRole('button', { name: /^Notes: 4 notes · Daughter visiting at 3pm/ })).toBeInTheDocument();
   });
 
+  it('long cards on the patient record show a few items, then Show more', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Full record' }));
+    const scripts = within(screen.getByRole('region', { name: 'Scripts' }));
+    expect(scripts.getAllByRole('listitem')).toHaveLength(3);
+    const more = scripts.getByRole('button', { name: /^Show \d+ more$/ });
+    await user.click(more);
+    expect(scripts.getAllByRole('listitem').length).toBeGreaterThan(3);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    await user.click(scripts.getByRole('button', { name: 'Show less' }));
+    expect(scripts.getAllByRole('listitem')).toHaveLength(3);
+
+    // Episodes: two at first; an episode's other touchpoints open with it.
+    const eocs = within(screen.getByRole('region', { name: 'Episodes of care' }));
+    expect(eocs.queryByRole('button', { name: 'Open Hypertension' })).not.toBeInTheDocument();
+    await user.click(eocs.getByRole('button', { name: 'Show 2 more episodes' }));
+    expect(eocs.getByRole('button', { name: 'Open Hypertension' })).toBeInTheDocument();
+    await user.click(eocs.getByRole('button', { name: /^2 more in Type 2 diabetes/ }));
+    expect(screen.getByRole('region', { name: 'Type 2 diabetes sections' })).toBeInTheDocument();
+  });
+
   it('adding a script opens the full prescription form, and warns about allergies', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Full record' }));

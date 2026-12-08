@@ -4,6 +4,7 @@ import { ScriptDialog } from './ScriptDialog';
 import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint } from './data';
 import {
   IconArrow,
+  IconChevron,
   IconCalendar,
   IconChat,
   IconCheck,
@@ -193,6 +194,11 @@ function FormButtons({ onCancel, save = 'Save' }: { onCancel: () => void; save?:
   );
 }
 
+/** On the patient's record: items shown per card before "Show more". */
+const PREVIEW = 3;
+const EOC_PREVIEW = 2;
+const TP_PREVIEW = 2;
+
 /** Sections whose Add opens the full prescription form. */
 const SCRIPT_SECTIONS = ['scripts', 'meds'];
 
@@ -283,6 +289,31 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   };
 
   /* ---------- section bodies ---------- */
+
+  // On the patient's record, long cards show their first few items; the rest are a click away.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const clip = <T,>(id: string, list: T[], limit = PREVIEW): T[] => (!isPatient || expanded.has(id) ? list : list.slice(0, limit));
+  const more = (id: string, total: number, noun: string, limit = PREVIEW) =>
+    isPatient && total > limit ? (
+      <button
+        type="button"
+        className="pt-more"
+        aria-expanded={expanded.has(id)}
+        onClick={() =>
+          setExpanded((x) => {
+            const next = new Set(x);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+          })
+        }
+      >
+        {expanded.has(id) ? 'Show less' : `Show ${total - limit} more${noun ? ` ${noun}` : ''}`}
+        <span className="pt-more__chev" aria-hidden="true">
+          <IconChevron size={14} />
+        </span>
+      </button>
+    ) : null;
 
   const body = (s: Section): ReactNode => {
     const isEditing = editing === s.id;
@@ -652,7 +683,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
             )}
             <p className="pt-sec__sub">Invoices</p>
             <ul className="pt-rows">
-              {s.items.map((it) => (
+              {clip(s.id, s.items).map((it) => (
                 <li key={it.id} className="pt-row pt-row--item">
                   <span className="pt-row__main">
                     <span className="pt-row__title">
@@ -665,6 +696,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                 </li>
               ))}
             </ul>
+            {more(s.id, s.items.length, s.items.length - PREVIEW === 1 ? 'invoice' : 'invoices')}
           </>
         );
       }
@@ -674,7 +706,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
           <>
             <p className="pt-sec__hint">Click an episode or touchpoint to open it.</p>
             {patient.eocs.length === 0 && <p className="pt-sec__hint">No episodes of care yet.</p>}
-            {patient.eocs.map((e) => (
+            {clip(s.id, patient.eocs, EOC_PREVIEW).map((e) => (
               <div key={e.id} className="pt-eoc-group">
                 <button type="button" className="pt-row pt-row--link pt-row--eoc" aria-label={`Open ${e.title}`} onClick={() => onOpen({ kind: 'eoc', eocId: e.id })}>
                   <span className="pt-row__main">
@@ -687,7 +719,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                   <OpenArrow />
                 </button>
                 <ul className="pt-rows pt-rows--rail">
-                  {e.touchpoints.map((t) => (
+                  {(isPatient ? e.touchpoints.slice(0, TP_PREVIEW) : e.touchpoints).map((t) => (
                     <li key={t.id}>
                       <button type="button" className="pt-row pt-row--link" aria-label={`Open ${t.title}`} onClick={() => onOpen({ kind: 'tp', eocId: e.id, tpId: t.id })}>
                         <span className="pt-row__main">
@@ -700,16 +732,26 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                       </button>
                     </li>
                   ))}
+                  {isPatient && e.touchpoints.length > TP_PREVIEW && (
+                    <li>
+                      <button type="button" className="pt-more pt-more--inline" onClick={() => onOpen({ kind: 'eoc', eocId: e.id })}>
+                        {e.touchpoints.length - TP_PREVIEW} more in {e.title}
+                        <OpenArrow />
+                      </button>
+                    </li>
+                  )}
                 </ul>
               </div>
             ))}
+            {more(s.id, patient.eocs.length, patient.eocs.length - EOC_PREVIEW === 1 ? 'episode' : 'episodes', EOC_PREVIEW)}
           </>
         );
 
       case 'log':
         return (
+          <>
           <ul className="pt-log">
-            {s.items.map((it) => (
+            {clip(s.id, s.items).map((it) => (
               <li key={it.id}>
                 <span className="pt-row__main">
                   <span className="pt-row__title">{it.title}</span>
@@ -719,6 +761,8 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
               </li>
             ))}
           </ul>
+          {more(s.id, s.items.length, 'entries')}
+          </>
         );
 
       case 'list':
@@ -749,7 +793,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
             )}
             {s.items.length === 0 && !isEditing && <p className="pt-sec__hint">Nothing here yet.</p>}
             <ul className="pt-rows">
-              {s.items.map((it) => (
+              {clip(s.id, s.items).map((it) => (
                 <li key={it.id} className={`pt-row pt-row--item${it.done ? ' is-done' : ''}`}>
                   {checklist && (
                     <input
@@ -784,6 +828,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                 </li>
               ))}
             </ul>
+            {more(s.id, s.items.length, '')}
           </>
         );
       }
