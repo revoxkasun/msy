@@ -29,12 +29,12 @@ export interface Person {
 const av = (hash: string) => `assets/avatar-${hash}.png`;
 
 export const PEOPLE = {
-  nadia: { id: 'nadia', name: 'Dr Nadia Rahman', short: 'Dr Rahman', role: 'Cardiologist', avatar: av('72b33') },
-  kofi: { id: 'kofi', name: 'Kofi Mensah', short: 'Kofi M.', role: 'Charge nurse', avatar: av('a156c') },
-  lena: { id: 'lena', name: 'Lena Weber', short: 'Lena W.', role: 'Pharmacist', avatar: av('d8211') },
-  arjun: { id: 'arjun', name: 'Dr Arjun Mehta', short: 'Dr Mehta', role: 'Endocrinologist', avatar: av('5397d') },
-  sofia: { id: 'sofia', name: 'Sofia Rossi', short: 'Sofia R.', role: 'Physiotherapist', avatar: av('38800') },
-  james: { id: 'james', name: 'Dr James Okafor', short: 'Dr Okafor', role: 'Respiratory physician', avatar: av('75f92') },
+  nadia: { id: 'nadia', name: 'Dr Sarah Bennett', short: 'Dr Bennett', role: 'Cardiologist', avatar: av('72b33') },
+  kofi: { id: 'kofi', name: 'Josh Taylor', short: 'Josh T.', role: 'Charge nurse', avatar: av('a156c') },
+  lena: { id: 'lena', name: 'Chloe Harris', short: 'Chloe H.', role: 'Pharmacist', avatar: av('d8211') },
+  arjun: { id: 'arjun', name: 'Dr Tom Fletcher', short: 'Dr Fletcher', role: 'Endocrinologist', avatar: av('5397d') },
+  sofia: { id: 'sofia', name: 'Ruby Campbell', short: 'Ruby C.', role: 'Physiotherapist', avatar: av('38800') },
+  james: { id: 'james', name: 'Dr James Murray', short: 'Dr Murray', role: 'Respiratory physician', avatar: av('75f92') },
 } satisfies Record<string, Person>;
 
 const { nadia, kofi, lena, arjun, sofia, james } = PEOPLE;
@@ -264,14 +264,14 @@ const PROFILES: Record<string, Profile> = {
   amara: {
     dob: '12 Mar 1972',
     phone: '0412 555 019',
-    email: 'amara.perera@example.com',
+    email: 'charlotte.mitchell@example.com',
     address: '14 Banksia Street, Glebe NSW 2037',
     postal: 'PO Box 418, Glebe NSW 2037',
-    language: 'English, Sinhala',
+    language: 'English',
     gp: 'Dr Helen Marsh, Glebe Family Practice',
     contacts: [
-      { name: 'Nisha Perera', relation: 'Daughter', phone: '0413 222 870', kin: true },
-      { name: 'Rohan Perera', relation: 'Husband', phone: '0400 118 342' },
+      { name: 'Emily Mitchell', relation: 'Daughter', phone: '0413 222 870', kin: true },
+      { name: 'Mark Mitchell', relation: 'Husband', phone: '0400 118 342' },
     ],
     covers: [medicare('2948 61027 1', '06/2029'), { name: 'Harbour Health Gold', number: 'HH 77 410 932', expires: '12/2027', active: true }],
     invoices: [
@@ -281,7 +281,7 @@ const PROFILES: Record<string, Profile> = {
       { title: 'Knee physio, 6 sessions', amount: 540, date: 'Mar 2025', status: 'paid' },
     ],
     notes: [
-      { title: 'Prefers her daughter at reviews', detail: 'Nisha helps with medication at home', date: '2 Dec', by: nadia },
+      { title: 'Prefers her daughter at reviews', detail: 'Emily helps with medication at home', date: '2 Dec', by: nadia },
       { title: 'Worried about the hospital bill', detail: 'Offered a payment plan; follow up with billing', date: '1 Dec', by: kofi },
       { title: 'Vegetarian', detail: 'Let the kitchen know on admission', date: '1 Dec', by: lena },
     ],
@@ -293,7 +293,7 @@ const PROFILES: Record<string, Profile> = {
     address: '7/22 Station Road, Auburn NSW 2144',
     language: 'English, Tamil',
     gp: 'Dr Anil Varma, Auburn Medical Centre',
-    contacts: [{ name: 'Leela Jayasuriya', relation: 'Wife', phone: '0421 330 785', kin: true }],
+    contacts: [{ name: 'Karen Thompson', relation: 'Wife', phone: '0421 330 785', kin: true }],
     covers: [medicare('3106 27741 2', '09/2028'), { name: 'Pensioner concession', number: '412 337 109K', expires: '03/2027', active: true }],
     invoices: [
       { title: 'Home oxygen hire', amount: 85, date: '1 Dec', status: 'overdue' },
@@ -344,7 +344,7 @@ export function seedPatients(): Patient[] {
     patient(
       {
         id: 'amara',
-        name: 'Amara Perera',
+        name: 'Charlotte Mitchell',
         age: 54,
         sex: 'Female',
         mrn: '204 881 7735',
@@ -362,7 +362,7 @@ export function seedPatients(): Patient[] {
     patient(
       {
         id: 'ravi',
-        name: 'Ravi Jayasuriya',
+        name: 'Jack Thompson',
         age: 67,
         sex: 'Male',
         mrn: '318 204 9921',
@@ -395,11 +395,11 @@ export function seedPatients(): Patient[] {
       3,
     ),
     patient(
-      { id: 'tomas', name: 'Tomás Alvarez', age: 59, sex: 'Male', mrn: '402 118 5560', location: 'Cardiology clinic', status: 'outpatient', allergies: [], summary: 'Stable blood pressure on treatment.', tags: [TAGS.cardiac, TAGS.respiratory], eocs: [hypertension()] },
+      { id: 'tomas', name: 'Lachlan Walsh', age: 59, sex: 'Male', mrn: '402 118 5560', location: 'Cardiology clinic', status: 'outpatient', allergies: [], summary: 'Stable blood pressure on treatment.', tags: [TAGS.cardiac, TAGS.respiratory], eocs: [hypertension()] },
       4,
     ),
     patient(
-      { id: 'hana', name: 'Hana Sato', age: 46, sex: 'Female', mrn: '511 090 2247', location: 'Diabetes clinic', status: 'outpatient', allergies: [], summary: '==HbA1c above target==; dose recently increased.', tags: [TAGS.diabetes], careTeam: [arjun, lena], eocs: [diabetes()] },
+      { id: 'hana', name: 'Matilda Ryan', age: 46, sex: 'Female', mrn: '511 090 2247', location: 'Diabetes clinic', status: 'outpatient', allergies: [], summary: '==HbA1c above target==; dose recently increased.', tags: [TAGS.diabetes], careTeam: [arjun, lena], eocs: [diabetes()] },
       5,
     ),
     patient({ id: 'elijah', name: 'Elijah Brown', age: 72, sex: 'Male', mrn: '233 771 0094', location: 'Discharged', status: 'discharged', allergies: [], summary: 'Fully recovered after knee surgery.', tags: [], eocs: [knee()] }, 6),
@@ -408,7 +408,7 @@ export function seedPatients(): Patient[] {
       7,
     ),
     patient(
-      { id: 'ines', name: 'Inés Duarte', age: 63, sex: 'Female', mrn: '709 446 1182', location: 'Respiratory clinic', status: 'outpatient', allergies: ['Latex'], summary: 'Follow-up after a COPD flare.', tags: [TAGS.respiratory], owner: arjun, eocs: [copd()] },
+      { id: 'ines', name: 'Sienna Kelly', age: 63, sex: 'Female', mrn: '709 446 1182', location: 'Respiratory clinic', status: 'outpatient', allergies: ['Latex'], summary: 'Follow-up after a COPD flare.', tags: [TAGS.respiratory], owner: arjun, eocs: [copd()] },
       8,
     ),
   ];

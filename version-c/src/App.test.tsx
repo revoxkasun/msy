@@ -99,7 +99,7 @@ describe('account switcher (left end of the Status Bar)', () => {
     const names = within(screen.getByRole('menu')).getAllByRole('menuitem').map((i) => i.textContent?.replace(/\s+/g, ' ').trim());
     expect(names).toEqual([
       expect.stringContaining('Hayden Clarke'),
-      expect.stringContaining('Melisa Fernando'),
+      expect.stringContaining('Mia Hughes'),
       expect.stringContaining('Ethan Brooks'),
       'Sign in to another account',
       'Manage accounts on this device',
@@ -109,9 +109,9 @@ describe('account switcher (left end of the Status Bar)', () => {
   it('cancel returns to the open menu with focus on the row used', async () => {
     const { user, os } = renderOS();
     await user.click(trigger());
-    await user.click(screen.getByRole('menuitem', { name: 'Switch to Melisa Fernando, MediTrust' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Switch to Mia Hughes, MediTrust' }));
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Switch to Melisa Fernando, MediTrust' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Switch to Mia Hughes, MediTrust' })).toHaveFocus());
     expect(os.getState().activeId).toBe('daniel');
   });
 
@@ -271,14 +271,14 @@ describe('switch animation', () => {
     expect(await switchTo(/^Switch to Hayden/)).toBe('right'); // new: from the right, Daniel leaves left
     expect(await switchTo(/^Switch to Daniel/)).toBe('left'); // Daniel comes back from the left, Hayden leaves right
     expect(await switchTo(/^Switch to Hayden/)).toBe('right'); // Hayden comes back from the right
-    expect(await switchTo(/^Switch to Melisa/)).toBe('right'); // new again: from the right, Hayden leaves left
+    expect(await switchTo(/^Switch to Mia/)).toBe('right'); // new again: from the right, Hayden leaves left
     expect(await switchTo(/^Switch to Daniel/)).toBe('left'); // Daniel left to the left earlier
   });
 
   it('cancel scales the same desktop back up', async () => {
     const { user, os } = renderOS();
     await user.click(trigger());
-    await user.click(screen.getByRole('menuitem', { name: 'Switch to Melisa Fernando, MediTrust' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Switch to Mia Hughes, MediTrust' }));
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(host('return')).not.toBeNull());
     expect(os.getState().activeId).toBe('daniel');
@@ -376,7 +376,7 @@ describe('unread counts for other accounts', () => {
   it('show for other accounts when the setting is on', async () => {
     const { user } = renderOS({ unread: true });
     await user.click(trigger());
-    expect(screen.getByRole('menuitem', { name: 'Switch to Melisa Fernando, MediTrust, 12 unread' })).toHaveTextContent('12');
+    expect(screen.getByRole('menuitem', { name: 'Switch to Mia Hughes, MediTrust, 12 unread' })).toHaveTextContent('12');
   });
 
   it('can be turned on in Quick Settings', async () => {
@@ -395,12 +395,12 @@ describe('removing an account from this device (account grid)', () => {
   it('× → Remove takes the account off every list', async () => {
     const { user, os } = renderOS({ count: 4 });
     await openGrid(os);
-    await user.click(screen.getByRole('button', { name: 'Remove Melisa Fernando, MediTrust from this device' }));
-    const dialog = screen.getByRole('alertdialog', { name: 'Remove Melisa Fernando from this device?' });
+    await user.click(screen.getByRole('button', { name: 'Remove Mia Hughes, MediTrust from this device' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove Mia Hughes from this device?' });
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await user.click(within(dialog).getByRole('button', { name: 'Remove Melisa Fernando, MediTrust' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Mia Hughes, MediTrust' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Melisa/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Mia/ })).toBeNull();
     // Focus moves to the tile that took its place.
     expect(screen.getByRole('button', { name: /^Sign in as Ethan Brooks/ })).toHaveFocus();
     expect(os.getState().accounts.map((a) => a.id)).toEqual(['daniel', 'hayden', 'ethan']);
@@ -546,7 +546,7 @@ describe('Patients app', () => {
     const { user, os } = renderOS();
     await user.click(screen.getByRole('button', { name: 'Patients' }));
     const win = screen.getByRole('region', { name: 'Patients window' });
-    expect(within(win).getByRole('heading', { name: 'Amara Perera', level: 2 })).toBeInTheDocument();
+    expect(within(win).getByRole('heading', { name: 'Charlotte Mitchell', level: 2 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Patients, open' })).toBeInTheDocument();
     expect(os.getState().windows.find((w) => w.appId === 'patients')!.width).toBeGreaterThan(520);
     await user.click(within(win).getByRole('button', { name: 'Close Patients' }));

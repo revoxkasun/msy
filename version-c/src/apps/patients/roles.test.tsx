@@ -6,7 +6,7 @@ import { PatientsApp } from './PatientsApp';
 function setup(role: Role) {
   const user = userEvent.setup();
   render(<PatientsApp dragHandlers={{}} onClose={() => {}} role={role} />);
-  const canvas = screen.getByRole('region', { name: 'Amara Perera canvas' });
+  const canvas = screen.getByRole('region', { name: 'Charlotte Mitchell canvas' });
   const summary = within(screen.getByRole('region', { name: 'Person summary' }));
   return { user, canvas, summary };
 }
@@ -32,7 +32,7 @@ describe('Patients by role', () => {
 
   it('a secretary books and bills, without clinical detail', async () => {
     const { user, canvas, summary } = setup('secretary');
-    const card = within(within(canvas).getByRole('article', { name: 'Amara Perera, patient' }));
+    const card = within(within(canvas).getByRole('article', { name: 'Charlotte Mitchell, patient' }));
     expect(card.queryByText('Penicillin')).not.toBeInTheDocument();
     expect(card.queryByText('Troponin rising')).not.toBeInTheDocument();
     expect(summary.getByRole('button', { name: /^Billing:/ })).toBeInTheDocument();
