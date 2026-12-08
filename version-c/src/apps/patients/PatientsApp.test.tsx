@@ -54,10 +54,9 @@ describe('Patients app', () => {
     expect(within(billing).getByText('$1,660')).toBeInTheDocument();
     expect(within(billing).getByText('Echocardiogram')).toBeInTheDocument();
     expect(within(within(board).getByRole('region', { name: 'Covers' })).getByText('No. 2948 61027 1')).toBeInTheDocument();
-    // On the canvas, beside the summary: the patients list stays.
-    expect(screen.getByRole('group', { name: 'Charlotte Mitchell details' })).toContainElement(board);
-    expect(screen.getByRole('region', { name: 'Person summary' })).toHaveClass('is-open');
-    expect(nav()).toBeInTheDocument();
+    // A layer of its own over the window: the list and canvas step away.
+    expect(screen.getByRole('dialog', { name: 'Charlotte Mitchell details' })).toContainElement(board);
+    expect(screen.queryByRole('navigation', { name: 'Patient cards' })).not.toBeInTheDocument();
 
     // Episodes and touchpoints open from here too.
     await user.click(within(within(board).getByRole('region', { name: 'Episodes of care' })).getByRole('button', { name: 'Open HbA1c' }));
@@ -339,7 +338,7 @@ describe('Patients app', () => {
     expect(screen.getByText('No episodes of care yet')).toBeInTheDocument();
   });
 
-  it('a touchpoint opens its cards on the canvas, beside it; Back returns to the overview', async () => {
+  it('a touchpoint opens in its own layer over the window; Done, Back or Esc returns to the overview', async () => {
     const { user } = setup();
     await user.click(eoc(/^Chest pain admission/));
     await user.click(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' }));
@@ -349,28 +348,28 @@ describe('Patients app', () => {
     const result = within(board).getByRole('region', { name: 'Result' });
     expect(within(result).getByText('38 ng/L', { selector: 'b' })).toBeInTheDocument();
     expect(within(result).getByText('Sticky: Penicillin allergy')).toBeInTheDocument();
-    // On the canvas, not a page: the patients list and the other cards stay.
-    const canvas = screen.getByRole('region', { name: 'Charlotte Mitchell canvas' });
-    expect(within(canvas).getByRole('group', { name: 'Troponin (repeat) details' })).toContainElement(board);
-    expect(screen.getByRole('navigation', { name: 'Patient cards' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' })).toHaveAttribute('aria-expanded', 'true');
-    expect(canvas.querySelector('.pt-world')).toHaveClass('has-detail');
-    expect(canvas.querySelectorAll('.pt-link--detail')).toHaveLength(1);
+    // Not on the canvas: a second layer, like Reporting's edit mode. The list and canvas step away.
+    const layer = screen.getByRole('dialog', { name: 'Troponin (repeat) details' });
+    expect(layer).toContainElement(board);
+    expect(within(layer).getByText('in Chest pain admission')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Charlotte Mitchell canvas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Patient cards' })).not.toBeInTheDocument();
 
-    // Another touchpoint swaps the cards.
-    await user.click(screen.getByRole('button', { name: 'Imaging: Chest X-ray. Open' }));
-    expect(screen.getByRole('group', { name: 'Chest X-ray details' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Troponin (repeat) details' })).not.toBeInTheDocument();
-
-    // Back, from the cards or the canvas corner.
-    await user.click(within(screen.getByRole('group', { name: 'Chest X-ray details' })).getByRole('button', { name: 'Back' }));
-    expect(screen.queryByRole('group', { name: /details$/ })).not.toBeInTheDocument();
-    expect(canvas.querySelector('.pt-world')).not.toHaveClass('has-detail');
+    // Done, back to the canvas, with the episode still open.
+    await user.click(within(layer).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(eoc(/^Chest pain admission/)).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' }));
+    // The round back button.
+    await user.click(screen.getByRole('button', { name: 'Imaging: Chest X-ray. Open' }));
+    expect(screen.getByRole('dialog', { name: 'Chest X-ray details' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to overview' }));
-    expect(screen.queryByRole('group', { name: /details$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Esc.
+    await user.click(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('an episode opens from its corner button or a double-click, and links to its touchpoints', async () => {
@@ -406,8 +405,7 @@ describe('Patients app', () => {
     expect(within(details).getByText('Done')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Activity log' })).getByText('Edited touchpoint')).toBeInTheDocument();
 
-    // The canvas beside it changes at once.
-    expect(screen.getByRole('button', { name: 'Lab result: Troponin at 12h. Open' })).toBeInTheDocument();
+    // The canvas changes at once.
     await user.click(screen.getByRole('button', { name: 'Back to overview' }));
     // Nothing on the chest pain episode needs anyone now.
     expect(within(screen.getByRole('article', { name: 'Charlotte Mitchell, patient' })).getByText('1 needs you')).toBeInTheDocument();
@@ -472,9 +470,8 @@ describe('Patients app', () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Open Hypertension' }));
     await user.click(screen.getByRole('button', { name: '+ New touchpoint' }));
-    // It opens on the canvas, beside the episode's touchpoints.
-    expect(screen.getByRole('group', { name: 'New appointment details' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Appointment: New appointment. Open' })).toHaveAttribute('aria-expanded', 'true');
+    // It opens in the layer, in place of the episode.
+    expect(screen.getByRole('dialog', { name: 'New appointment details' })).toBeInTheDocument();
     await user.click(within(screen.getByRole('region', { name: 'Episode of care' })).getByRole('button', { name: 'Open Hypertension' }));
     expect(within(screen.getByRole('region', { name: 'Touchpoints' })).getAllByRole('button', { name: /^Open / })).toHaveLength(4);
   });
@@ -489,22 +486,20 @@ describe('Patients app', () => {
     expect(screen.queryByRole('button', { name: '+ New touchpoint' })).not.toBeInTheDocument();
   });
 
-  it('every record opens on the canvas, beside its card; there is no separate page', async () => {
+  it('every record opens in a layer over the whole window, with its own window controls', async () => {
     const { user, onClose } = setup();
     await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));
-    const canvas = screen.getByRole('region', { name: 'Charlotte Mitchell canvas' });
-    expect(within(canvas).getByRole('group', { name: 'Type 2 diabetes details' })).toBeInTheDocument();
-    expect(nav()).toBeInTheDocument();
+    const layer = screen.getByRole('dialog', { name: 'Type 2 diabetes details' });
+    expect(within(layer).getByText('Episode of care')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Patient cards' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
-    expect(eoc(/^Type 2 diabetes/)).toHaveClass('is-open');
+    await user.click(within(layer).getByRole('button', { name: 'Done' }));
+    expect(nav()).toBeInTheDocument();
 
-    // Full record opens the person's cards there too, in place of the episode's.
+    // Full record opens the person's cards the same way.
     await user.click(screen.getByRole('button', { name: 'Full record' }));
-    expect(within(canvas).getByRole('group', { name: 'Charlotte Mitchell details' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Type 2 diabetes details' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Back to overview' }));
-    expect(screen.queryByRole('group', { name: /details$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Charlotte Mitchell details' })).toBeInTheDocument();
+    // The layer carries the window's lights.
     await user.click(screen.getByRole('button', { name: 'Close Patients' }));
     expect(onClose).toHaveBeenCalled();
   });
@@ -527,7 +522,7 @@ describe('Patients app', () => {
     const added = screen.getByRole('button', { name: 'Phone call: Follow-up call. Open' });
     expect(added).toHaveClass('is-new');
     expect(eoc(/^Type 2 diabetes/)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('group', { name: /details$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Follow-up call added to Type 2 diabetes');
 
     // An episode: a name, an area (which picks a lead), done.
@@ -545,10 +540,11 @@ describe('Patients app', () => {
     // A note: the record opens with the Notes form ready.
     await user.dblClick(canvas());
     await user.click(screen.getByRole('menuitem', { name: 'Note' }));
-    expect(screen.getByRole('group', { name: 'Charlotte Mitchell details' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Charlotte Mitchell details' })).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'New notes title' }), 'Prefers mornings');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('Prefers mornings')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
 
     // Esc steps back out of a form, then closes the menu.
     await user.dblClick(canvas());

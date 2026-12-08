@@ -485,13 +485,21 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   }, [inlineDoc, docs]);
   const inlineTitle = !patient || !inline ? '' : inline.kind === 'patient' ? patient.name : inline.kind === 'eoc' ? patient.eocs.find((e) => e.id === inline.eocId)?.title ?? '' : patient.eocs.find((e) => e.id === inline.eocId)?.touchpoints.find((t) => t.id === inline.tpId)?.title ?? '';
 
+  const layerOpen = !!(patient && inline && inlineDoc && inlineRef);
+  // The layer takes focus when it opens, so Esc closes it.
+  const layerRef = useRef<HTMLDivElement>(null);
+  const layerKey = layerOpen ? inlineDoc!.key : null;
+  useEffect(() => {
+    if (layerKey) layerRef.current?.focus({ preventScroll: true });
+  }, [layerKey]);
+
   const cardRefreshing = patient ? !!refreshing[patient.id] : false;
 
   return (
     <div className="pt-shell" ref={shell}>
     <div className="pt-app">
       {/* ---------------- sidebar ---------------- */}
-      <aside className="pt-sidebar" aria-label="Patients">
+      <aside className="pt-sidebar" aria-label="Patients" aria-hidden={layerOpen || undefined}>
         <div className="pt-sidebar__glass" aria-hidden="true" />
         <div className="pt-sidebar__drag" {...dragHandlers}>
           <div className="pt-traffic">
@@ -546,7 +554,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
       </aside>
 
       {/* ---------------- card ---------------- */}
-      <div className="pt-main">
+      <div className="pt-main" aria-hidden={layerOpen || undefined}>
         {!patient ? (
           <div className="pt-empty">
             <div className="pt-empty__art" aria-hidden="true">
@@ -634,39 +642,49 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                 glowId={caraGlow}
                 generating={caraOpenFor(minionOpen) && caraWorking}
                 rightInset={caraOpenFor(minionOpen) ? panelCover : 0}
-                onCloseDetail={() => setInline(null)}
                 onAdd={owned ? addFromCanvas : undefined}
-                detail={
-                  inline && inlineDoc && inlineRef
-                    ? {
-                        key: inlineDoc.key,
-                        at: inline.kind === 'patient' ? { kind: 'summary' } : inline.kind === 'eoc' ? { kind: 'eoc', id: inline.eocId } : { kind: 'tp', id: inline.tpId },
-                        title: inlineTitle,
-                        node: (
-                          <RecordView
-                            variant="canvas"
-                            patient={patient}
-                            record={inlineRef}
-                            doc={forAccess(inlineDoc, access)}
-                            prescribe={access.prescribe}
-                            now={now}
-                            readOnly={!owned}
-                            onDoc={(fn) => setDocs((d) => ({ ...d, [inlineDoc.key]: fn(d[inlineDoc.key] ?? inlineDoc) }))}
-                            onUpdateEoc={(eid, patch) => updateEoc(patient.id, eid, patch)}
-                            onUpdateTp={(eid, tid, patch) => updateTp(patient.id, eid, tid, patch)}
-                            onUpdatePatient={(patch) => update(patient.id, () => patch)}
-                            onOpen={openRecord}
-                            onBack={() => setInline(null)}
-                          />
-                        ),
-                      }
-                    : null
-                }
               />
           </>
         )}
       </div>
 
+
+      {/* ---------------- an episode, touchpoint or record: a second layer over the window ---------------- */}
+      {patient && inline && inlineDoc && inlineRef && (
+        <div className="pt-layer" key={inlineDoc.key} role="dialog" aria-label={`${inlineTitle} details`} tabIndex={-1} ref={layerRef}
+          onKeyDown={(e) => e.key === 'Escape' && e.target === e.currentTarget && setInline(null)}>
+          <RecordView
+            variant="layer"
+            patient={patient}
+            record={inlineRef}
+            doc={forAccess(inlineDoc, access)}
+            prescribe={access.prescribe}
+            now={now}
+            readOnly={!owned}
+            onDoc={(fn) => setDocs((d) => ({ ...d, [inlineDoc.key]: fn(d[inlineDoc.key] ?? inlineDoc) }))}
+            onUpdateEoc={(eid, patch) => updateEoc(patient.id, eid, patch)}
+            onUpdateTp={(eid, tid, patch) => updateTp(patient.id, eid, tid, patch)}
+            onUpdatePatient={(patch) => update(patient.id, () => patch)}
+            onOpen={openRecord}
+            onBack={() => setInline(null)}
+            barHandlers={dragHandlers}
+            chrome={
+              <div className="pt-traffic pt-traffic--inline">
+                <button type="button" className="pt-traffic__light pt-traffic__light--close" aria-label="Close Patients" onClick={onClose} />
+                <span className="pt-traffic__light pt-traffic__light--min" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="pt-traffic__light pt-traffic__light--max"
+                  aria-label={maximized ? 'Exit full screen' : 'Enter full screen'}
+                  aria-pressed={maximized}
+                  onClick={onMaximize}
+                  disabled={!onMaximize}
+                />
+              </div>
+            }
+          />
+        </div>
+      )}
 
       {toast && (
         <div className="pt-toast" role="status" key={toast.id}>

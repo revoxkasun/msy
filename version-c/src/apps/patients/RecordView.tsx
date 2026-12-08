@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
 import { ScriptDialog } from './ScriptDialog';
 import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint } from './data';
@@ -67,9 +67,14 @@ interface Props {
   /** Open another record, or null for the patient canvas. */
   onOpen: (r: RecordRef | null) => void;
   /** 'canvas': shown on the patient canvas, beside its touchpoint, with a Back button instead of breadcrumbs. */
-  variant?: 'page' | 'canvas';
-  /** Back to the canvas overview (canvas variant). */
+  /** 'layer': its own full-window layer over the app, like Reporting's edit mode. */
+  variant?: 'page' | 'canvas' | 'layer';
+  /** Back to the canvas overview (canvas and layer variants). */
   onBack?: () => void;
+  /** Layer variant: the window's traffic lights, at the left of its bar. */
+  chrome?: ReactNode;
+  /** Layer variant: drag the window by its bar. */
+  barHandlers?: HTMLAttributes<HTMLElement>;
   /** Can add scripts and medications (doctors, not nurses or secretaries). */
   prescribe?: boolean;
 }
@@ -262,8 +267,9 @@ function AddItemForm({ onAdd, onCancel, sectionTitle }: { onAdd: (title: string,
 
 /* ---------------- the page ---------------- */
 
-export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, prescribe = true }: Props) {
-  const onCanvas = variant === 'canvas';
+export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, chrome, barHandlers, prescribe = true }: Props) {
+  const onLayer = variant === 'layer';
+  const onCanvas = variant === 'canvas' || onLayer;
   const isPatient = record.kind === 'patient';
   // The patient's own page has no episode; its sections never ask for one.
   const eoc = (record.kind === 'patient' ? undefined : patient.eocs.find((e) => e.id === record.eocId)) as EOC;
@@ -914,13 +920,29 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
 
   return (
     <div
-      className={`pt-record${onCanvas ? ' pt-record--canvas' : ''}${isPatient ? ' pt-record--simple' : ''}`}
+      className={`pt-record${onLayer ? ' pt-record--layer' : onCanvas ? ' pt-record--canvas' : ''}${isPatient ? ' pt-record--simple' : ''}`}
       onKeyDown={(e) => {
         // Esc goes back to the overview, unless it is closing a form.
         if (onCanvas && e.key === 'Escape' && !(e.target as HTMLElement).closest('form')) onBack?.();
       }}
     >
-      {onCanvas ? (
+      {onLayer ? (
+        <div className="pt-record__bar pt-layer__bar" {...barHandlers}>
+          <div className="pt-layer__left">{chrome}</div>
+          <div className="pt-layer__heading">
+            <h2 className="pt-record__title">{title}</h2>
+            <span className="pt-record__kind">{isPatient ? 'Patient record' : tp ? KIND_LABEL[tp.kind] : 'Episode of care'}</span>
+            <Pill tone={status[0]}>{status[1]}</Pill>
+            {readOnly && <span className="pt-chip">View only</span>}
+          </div>
+          <div className="pt-layer__right">
+            {tp && <span className="pt-record__where">in {eoc.title}</span>}
+            <button type="button" className="pt-button pt-button--small pt-button--primary pt-record__done" onClick={onBack}>
+              Done
+            </button>
+          </div>
+        </div>
+      ) : onCanvas ? (
         <div className="pt-record__bar">
           <button type="button" className="pt-button pt-button--small pt-record__back" onClick={onBack}>
             <span className="pt-crumb__back" aria-hidden="true">
@@ -974,6 +996,11 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
       )}
 
       <div className="pt-board" role="region" aria-label={`${title} sections`}>
+        {onLayer && (
+          <button type="button" className="pt-layer__back" aria-label="Back to overview" title="Back to overview" onClick={onBack}>
+            <IconChevron size={16} />
+          </button>
+        )}
         <div className="pt-toolbar" role="toolbar" aria-label="Layout" aria-orientation="vertical">
           {/* One button per card, always in the same place: shows or hides it. The title shows on hover. */}
           {[...new Set([...doc.initial.flat(), ...Object.keys(doc.sections)])].map((id) => {
