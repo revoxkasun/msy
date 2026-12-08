@@ -57,4 +57,8 @@ export const assets = {
     trayMask: a('tray-mask.svg'),
   },
   avatar: (hash: string) => a(`avatar-${hash}.png`),
+  /** Gradient profile wallpapers from the design system: pink for female, blue for male. */
+  profileWallpaper: (sex: 'female' | 'male', n: number) => a(`avatar-wp-${sex}-${String(n).padStart(2, '0')}.png`),
 };
+
+export const PROFILE_WALLPAPERS = { female: 13, male: 7 } as const;

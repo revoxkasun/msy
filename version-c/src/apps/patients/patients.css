@@ -1498,16 +1498,31 @@ button.pt-node:hover {
 }
 
 .pt-patient-avatar {
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
+  overflow: hidden;
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  font: 500 16px/1 var(--font-display);
-  color: #fff;
-  background: linear-gradient(135deg, #ff8a6b, #e5394c);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  /* Gradient wallpaper is set inline (pink female, blue male); this is the fallback. */
+  background: linear-gradient(135deg, #f472a6, #e5394c) center / cover no-repeat;
+  color: var(--text-on-brand, #fff);
+  font: 600 15px/1 var(--font-sans, Inter, system-ui, sans-serif);
+  letter-spacing: 0.005em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.31);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-patient-avatar.is-male {
+  box-shadow: inset 0 0 4.5px rgba(20, 20, 31, 0.3);
+}
+
+.pt-patient-avatar--sm {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
 }
 
 .pt-patient-summary {

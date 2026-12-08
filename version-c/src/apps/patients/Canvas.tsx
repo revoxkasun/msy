@@ -4,6 +4,7 @@ import { totals, type RecordDoc } from './records';
 import { EVERY_EOC, type Draft } from './minion';
 import { FULL_ACCESS, type Access } from './access';
 import { moveFocus } from './Menu';
+import { PatientAvatar } from './PatientAvatar';
 import {
   IconAlertCircle,
   IconArrow,
@@ -365,13 +366,6 @@ function Mini({ person }: { person: Person }) {
   return <img className="pt-mini" src={person.avatar} alt="" />;
 }
 
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('');
-
 /* ---------------- nodes ---------------- */
 
 function PatientNode({ patient, y, h, access, outstanding }: { patient: Patient; y: number; h: number; access: Access; outstanding: number }) {
@@ -381,9 +375,7 @@ function PatientNode({ patient, y, h, access, outstanding }: { patient: Patient;
   return (
     <article className="pt-node pt-node--patient" style={{ left: PATIENT.x, top: y, width: PATIENT.w, height: h }} aria-label={`${patient.name}, patient`}>
       <div className="pt-node__head">
-        <span className="pt-patient-avatar" aria-hidden="true">
-          {initials(patient.name)}
-        </span>
+        <PatientAvatar patient={patient} />
         <div className="pt-node__titles">
           <h3 className="pt-node__title pt-node__title--lg">{patient.name}</h3>
           <p className="pt-node__sub">
