@@ -246,12 +246,17 @@ describe('Patients app', () => {
     expect(within(nav()).getByRole('button', { name: /^Grace Holloway/ })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('pins and unpins from the sidebar and the header', async () => {
+  it('pins from the header; only pinned patients show a pin in the list, which unpins', async () => {
     const { user } = setup();
-    await user.click(screen.getByRole('button', { name: 'Pin Grace Holloway' }));
-    expect(screen.getByRole('button', { name: 'Unpin Grace Holloway' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Unpin Charlotte Mitchell', pressed: true }));
-    expect(screen.getByRole('button', { name: 'Pin Charlotte Mitchell', pressed: false })).toBeInTheDocument();
+    // Unpinned patients have no pin in the list.
+    expect(within(nav()).queryByRole('button', { name: /Pin Grace Holloway/ })).not.toBeInTheDocument();
+    await user.click(within(nav()).getByRole('button', { name: /^Grace Holloway/ }));
+    await user.click(screen.getByRole('button', { name: 'Pin Grace Holloway', pressed: false }));
+    expect(within(nav()).getByRole('button', { name: 'Unpin Grace Holloway' })).toBeInTheDocument();
+
+    // The list's pin unpins.
+    await user.click(within(nav()).getByRole('button', { name: 'Unpin Charlotte Mitchell' }));
+    expect(within(nav()).queryByRole('button', { name: 'Unpin Charlotte Mitchell' })).not.toBeInTheDocument();
   });
 
   it('the header shows no refresh control', () => {

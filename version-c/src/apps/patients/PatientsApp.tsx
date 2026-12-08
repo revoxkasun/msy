@@ -102,15 +102,13 @@ function PatientList({
                 <PatientAvatar patient={p} size="dot" />
               </span>
               <span className="pt-nav__name">{p.name}</span>
-              {p.pinned && (
-                <span className="pt-nav__pinned" role="img" aria-label="Pinned">
-                  <IconPin size={14} />
-                </span>
-              )}
             </button>
-            <button type="button" className="pt-nav__pin" aria-label={`${p.pinned ? 'Unpin' : 'Pin'} ${p.name}`} title={p.pinned ? 'Unpin' : 'Pin'} onClick={() => onTogglePin(p.id)}>
-              {p.pinned ? <IconUnpin size={16} /> : <IconPin size={16} />}
-            </button>
+            {p.pinned && (
+              <button type="button" className="pt-nav__pin" aria-label={`Unpin ${p.name}`} title="Unpin" onClick={() => onTogglePin(p.id)}>
+                <IconPin size={16} className="pt-nav__pin-on" />
+                <IconUnpin size={16} className="pt-nav__pin-off" />
+              </button>
+            )}
           </li>
         ))}
       </ul>

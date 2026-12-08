@@ -217,16 +217,7 @@
   white-space: nowrap;
 }
 
-/* Pinned marker, right after the name. */
-.pt-nav__pinned {
-  display: grid;
-  flex: none;
-  place-items: center;
-  margin-right: 5px;
-  color: rgba(0, 0, 0, 0.4);
-}
-
-/* The pin control shows on hover, like the Reporting sidebar's "Keep off". */
+/* Pinned patients only: the pin sits in the row's right corner; on hover it offers to unpin. */
 .pt-nav__pin {
   position: absolute;
   right: 4px;
@@ -235,18 +226,24 @@
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  color: rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transition: opacity 120ms ease, background-color 120ms ease;
-}
-
-.pt-nav__item:hover .pt-nav__pin,
-.pt-nav__pin:focus-visible {
-  opacity: 1;
+  color: rgba(0, 0, 0, 0.45);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .pt-nav__pin:hover {
   background: rgba(0, 0, 0, 0.08);
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.pt-nav__pin-off,
+.pt-nav__pin:hover .pt-nav__pin-on,
+.pt-nav__pin:focus-visible .pt-nav__pin-on {
+  display: none;
+}
+
+.pt-nav__pin:hover .pt-nav__pin-off,
+.pt-nav__pin:focus-visible .pt-nav__pin-off {
+  display: block;
 }
 
 /* Search, above the list. */
