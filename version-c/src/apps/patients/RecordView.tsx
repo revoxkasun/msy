@@ -195,7 +195,7 @@ function FormButtons({ onCancel, save = 'Save' }: { onCancel: () => void; save?:
 }
 
 /** On the patient's record: items shown per card before "Show more". */
-const PREVIEW = 3;
+const PREVIEW = 2;
 const EOC_PREVIEW = 2;
 const TP_PREVIEW = 2;
 

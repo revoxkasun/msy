@@ -89,13 +89,13 @@ describe('Patients app', () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Full record' }));
     const scripts = within(screen.getByRole('region', { name: 'Scripts' }));
-    expect(scripts.getAllByRole('listitem')).toHaveLength(3);
+    expect(scripts.getAllByRole('listitem')).toHaveLength(2);
     const more = scripts.getByRole('button', { name: /^Show \d+ more$/ });
     await user.click(more);
-    expect(scripts.getAllByRole('listitem').length).toBeGreaterThan(3);
+    expect(scripts.getAllByRole('listitem').length).toBeGreaterThan(2);
     expect(more).toHaveAttribute('aria-expanded', 'true');
     await user.click(scripts.getByRole('button', { name: 'Show less' }));
-    expect(scripts.getAllByRole('listitem')).toHaveLength(3);
+    expect(scripts.getAllByRole('listitem')).toHaveLength(2);
 
     // Episodes: two at first; an episode's other touchpoints open with it.
     const eocs = within(screen.getByRole('region', { name: 'Episodes of care' }));
