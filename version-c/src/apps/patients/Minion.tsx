@@ -4,6 +4,7 @@ import { SPECIALTY_LABEL, type EOC, type Patient } from './data';
 import { IconArrow, IconCheck, IconChevron, IconClose, IconSend } from './icons';
 import { draftEpisode, draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsEpisode, wantsTouchpoint, type Draft } from './minion';
 import type { RecordRef } from './records';
+import { MinionOrb } from './MinionOrb';
 
 /** A canned answer from what is on the canvas. */
 function minionAnswer(p: Patient) {
@@ -283,7 +284,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <header className="pt-minion-panel__header">
-        <span className={`pt-minion-panel__orb${busy ? ' is-busy' : ''}`} aria-hidden="true" />
+        <MinionOrb size={18} busy={busy} className={`pt-minion-panel__orb${busy ? ' is-busy' : ''}`} />
         <strong>Cara</strong>
         <span>{busy ? 'Working…' : 'Care Minion'}</span>
         <button type="button" className="pt-icon-btn" aria-label="Close chat" onClick={onClose}>

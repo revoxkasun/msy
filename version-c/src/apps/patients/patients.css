@@ -343,8 +343,18 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, #ffd1dc 0 18%, transparent 19%), conic-gradient(from 200deg, #ff5f7a, #ff9a5f, #ffd25f, #5fd3a5, #5f8bff, #b45fff, #ff5f7a);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* Cara's orb (MinionOrb): a WebGL canvas. Until it draws, or without WebGL, a still gradient in the same colours. */
+.pt-orb {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #ffe1fa 0 30%, #ccb9fc 62%, #8a5afd 100%);
+}
+
+.pt-orb.is-live {
+  background: none;
 }
 
 .pt-minion__text {
@@ -2715,16 +2725,11 @@ button.pt-crumb:hover {
 }
 
 .pt-minion-panel__header .pt-minion-panel__orb {
-  flex: none;
   align-self: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--pt-cara);
 }
 
 .pt-minion-panel__header .pt-minion-panel__orb.is-busy {
-  animation: pt-turn 1.2s linear infinite, pt-breathe 1.2s ease-in-out infinite;
+  animation: pt-breathe 1.2s ease-in-out infinite;
 }
 
 @keyframes pt-breathe {

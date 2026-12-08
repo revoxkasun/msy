@@ -4,6 +4,7 @@ import { useNow } from '../../components/useNow';
 import { PatientCanvas, type CanvasAdd } from './Canvas';
 import { Modal } from './Modal';
 import { PatientAvatar } from './PatientAvatar';
+import { MinionOrb } from './MinionOrb';
 import { accessFor, forAccess } from './access';
 import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint, emptyProfile, PEOPLE } from './data';
@@ -537,7 +538,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
         </nav>
         {access.cara && (
         <button type="button" className={`pt-minion${minionOpen ? ' is-open' : ''}`} aria-expanded={minionOpen} aria-label="Cara, Care Minion. Open chat" onClick={() => setMinionOpen(!minionOpen)}>
-          <span className="pt-minion__avatar" aria-hidden="true" />
+          <MinionOrb size={32} className="pt-minion__avatar" />
           <span className="pt-minion__text">
             <strong>Cara</strong>
             <span>Care Minion</span>
