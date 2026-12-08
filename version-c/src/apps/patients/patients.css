@@ -3681,11 +3681,12 @@ button.pt-crumb:hover {
   border-radius: 7px;
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--pt-blue);
+  color: rgba(0, 0, 0, 0.55);
 }
 
 .pt-more:hover {
-  background: rgba(0, 144, 255, 0.08);
+  color: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.05);
 }
 
 .pt-more__chev {
