@@ -3472,12 +3472,26 @@ button.pt-crumb:hover {
   border-radius: 10px;
 }
 
-/* The handle floats in the card's left edge, so titles line up with the content. */
+/* The drag handle: always visible beside the title, darker on hover. */
 .pt-sec .pt-sec__handle {
-  position: absolute;
-  top: 11px;
-  left: 0;
-  margin: 0;
+  position: static;
+  flex: none;
+  width: 18px;
+  height: 24px;
+  margin: 0 0 0 -6px;
+  border-radius: 6px;
+  opacity: 1;
+  color: rgba(0, 0, 0, 0.32);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.pt-sec .pt-sec__handle:hover {
+  color: rgba(0, 0, 0, 0.7);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.pt-sec .pt-sec__handle:active {
+  cursor: grabbing;
 }
 
 

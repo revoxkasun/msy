@@ -142,8 +142,8 @@ function SectionCard({ section, now, readOnly, action, editing, onEdit, dragProp
           }}
           onDragEnd={dragProps.onDragEnd}
         >
-          <svg width="12" height="12" viewBox="0 0 12 12">
-            {[2, 6, 10].flatMap((x) => [3, 9].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.1" fill="currentColor" />))}
+          <svg width="10" height="16" viewBox="0 0 10 16">
+            {[2.5, 7.5].flatMap((x) => [3, 8, 13].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.5" fill="currentColor" />))}
           </svg>
         </span>
         <h3 className="pt-sec__title">{section.title}</h3>
