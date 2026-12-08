@@ -373,7 +373,9 @@ describe('Patients app', () => {
     expect(rail.getByRole('button', { name: 'Medications card' })).toHaveAttribute('data-tip', 'Hide Medications');
     expect(rail.queryByRole('button', { name: 'Show a hidden card' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Hide Medications' }));
+    // Cards have no close button: they hide from the rail.
+    expect(screen.queryByRole('button', { name: 'Hide Medications' })).not.toBeInTheDocument();
+    await user.click(rail.getByRole('button', { name: 'Medications card' }));
     expect(screen.queryByRole('region', { name: 'Medications' })).not.toBeInTheDocument();
     expect(rail.getByRole('button', { name: 'Medications card' })).toHaveAttribute('aria-pressed', 'false');
     // Hidden or shown, every button stays where it was.

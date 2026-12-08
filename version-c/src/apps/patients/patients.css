@@ -3356,3 +3356,126 @@ button.pt-crumb:hover {
   outline: none;
   box-shadow: none;
 }
+
+/* ---------------- compact cards, in Maisey's style ---------------- */
+/* Cards hide from the side rail, so they carry no close button. Tighter padding, Maisey's
+   section label for titles, quiet actions, and the drag handle only on hover. */
+
+.pt-board__columns,
+.pt-record--canvas .pt-board__columns {
+  gap: 10px;
+}
+
+.pt-board__col {
+  gap: 10px;
+}
+
+.pt-sec {
+  gap: 8px;
+  padding: 10px 12px 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: var(--shadow-xs);
+}
+
+.pt-sec__header {
+  gap: 6px;
+  min-height: 24px;
+}
+
+.pt-sec__handle {
+  width: 14px;
+  margin-left: -6px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.pt-sec:hover .pt-sec__handle,
+.pt-sec__handle:focus-visible {
+  opacity: 1;
+}
+
+.pt-sec__title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+  color: var(--section-label);
+}
+
+.pt-sec__btn {
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.55);
+  background: transparent;
+}
+
+.pt-sec__btn:hover,
+.pt-sec__btn[aria-pressed='true'] {
+  color: rgba(0, 0, 0, 0.85);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.pt-sec__body {
+  gap: 8px;
+}
+
+.pt-sec__name {
+  font-size: 17px;
+}
+
+.pt-sec__meta {
+  margin-top: -4px;
+  font-size: 11.5px;
+}
+
+.pt-kv {
+  gap: 5px 12px;
+  font-size: 13px;
+}
+
+.pt-sec__hint {
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.pt-sec__footer {
+  font-size: 11px;
+  color: rgba(0, 0, 0, 0.32);
+}
+
+.pt-stat {
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+.pt-stat b {
+  font-size: 19px;
+}
+
+.pt-stat .pt-stat__value {
+  font-size: 14px;
+}
+
+.pt-box {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.pt-row {
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+/* The handle floats in the card's left edge, so titles line up with the content. */
+.pt-sec .pt-sec__handle {
+  position: absolute;
+  top: 11px;
+  left: 0;
+  margin: 0;
+}

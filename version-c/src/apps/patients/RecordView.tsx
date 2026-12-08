@@ -6,7 +6,6 @@ import {
   IconCalendar,
   IconChat,
   IconCheck,
-  IconClose,
   IconCross,
   IconFlask,
   IconGrid,
@@ -105,7 +104,6 @@ interface CardProps {
   action?: 'edit' | 'add';
   editing: boolean;
   onEdit: () => void;
-  onClose: () => void;
   dragProps: {
     onDragStart: (e: React.DragEvent) => void;
     onDragEnd: () => void;
@@ -118,7 +116,7 @@ interface CardProps {
   children: ReactNode;
 }
 
-function SectionCard({ section, now, readOnly, action, editing, onEdit, onClose, dragProps, dropHint, flash, onDragOver, onDrop, children }: CardProps) {
+function SectionCard({ section, now, readOnly, action, editing, onEdit, dragProps, dropHint, flash, onDragOver, onDrop, children }: CardProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (flash) ref.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
@@ -162,9 +160,6 @@ function SectionCard({ section, now, readOnly, action, editing, onEdit, onClose,
               Add
             </button>
           )}
-          <button type="button" className="pt-sec__close" aria-label={`Hide ${section.title}`} title="Hide card" onClick={onClose}>
-            <IconClose size={14} />
-          </button>
         </span>
       </header>
       <div className="pt-sec__body">{children}</div>
@@ -917,7 +912,6 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                     action={actionFor(s)}
                     editing={editing === id}
                     onEdit={() => setEditing(editing === id ? null : id)}
-                    onClose={() => hide(id)}
                     dragProps={{
                       onDragStart: (e) => {
                         e.dataTransfer.effectAllowed = 'move';
