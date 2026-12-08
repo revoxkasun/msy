@@ -1998,7 +1998,8 @@ button.pt-crumb:hover {
 
 .pt-kv {
   display: grid;
-  grid-template-columns: auto 1fr;
+  /* minmax(0, …): long values (an email) wrap inside the card instead of widening it. */
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 8px 12px;
   margin: 0;
   font-size: 13.5px;
@@ -2009,8 +2010,10 @@ button.pt-crumb:hover {
 }
 
 .pt-kv dd {
+  min-width: 0;
   margin: 0;
   text-align: right;
+  overflow-wrap: anywhere;
   color: rgba(0, 0, 0, 0.85);
 }
 
@@ -3762,6 +3765,8 @@ button.pt-crumb:hover {
 
 .pt-kv dd .pt-copy {
   justify-content: flex-end;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A whole row copies: it fills the row, and the icon sits at its right. */

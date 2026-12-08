@@ -659,7 +659,20 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
               </dd>
               <dt>Email</dt>
               <dd>
-                <Copyable value={pr.email} label="email">{pr.email || '—'}</Copyable>
+                <Copyable value={pr.email} label="email">
+                  {pr.email ? (
+                    <span>
+                      {pr.email.split('@')[0]}
+                      {pr.email.includes('@') && (
+                        <>
+                          <wbr />@{pr.email.split('@').slice(1).join('@')}
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </Copyable>
               </dd>
               <dt>Address</dt>
               <dd>
