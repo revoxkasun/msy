@@ -85,6 +85,38 @@ describe('Patients app', () => {
     expect(summary.getByRole('button', { name: /^Notes: 4 notes · Daughter visiting at 3pm/ })).toBeInTheDocument();
   });
 
+  it('adding a script opens the full prescription form, and warns about allergies', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Full record' }));
+    await user.click(screen.getByRole('button', { name: 'Add to Scripts' }));
+    const form = within(screen.getByRole('dialog', { name: 'Add a script' }));
+    expect(form.getByLabelText('Medicine name')).toHaveFocus();
+    for (const name of ['Strength', 'Form', 'Dose *', 'Route', 'How often', 'Duration', 'Quantity', 'Repeats', 'Episode of care', 'Prescriber']) expect(form.getByLabelText(name)).toBeInTheDocument();
+
+    // A penicillin for someone allergic to penicillin: she has to confirm first.
+    await user.type(form.getByLabelText('Medicine name'), 'Amoxicillin');
+    expect(form.getByRole('alert')).toHaveTextContent('Amara is allergic to Penicillin.');
+    expect(form.getByRole('button', { name: 'Add script' })).toBeDisabled();
+    await user.clear(form.getByLabelText('Medicine name'));
+
+    // Required fields.
+    await user.click(form.getByRole('button', { name: 'Add script' }));
+    expect(form.getByText('Enter a medicine')).toBeInTheDocument();
+
+    await user.type(form.getByLabelText('Medicine name'), 'Gliclazide');
+    await user.type(form.getByLabelText('Strength'), '30 mg');
+    await user.selectOptions(form.getByLabelText('How often'), 'In the morning');
+    await user.type(form.getByLabelText('Quantity'), '60');
+    await user.selectOptions(form.getByLabelText('Repeats'), '2');
+    await user.type(form.getByLabelText('Instructions for the patient'), 'Take with breakfast');
+    await user.click(form.getByRole('button', { name: 'Add script' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Add a script' })).not.toBeInTheDocument();
+    const scripts = within(screen.getByRole('region', { name: 'Scripts' }));
+    expect(scripts.getByText('Gliclazide 30 mg')).toBeInTheDocument();
+    expect(scripts.getByText('1 tablet in the morning, oral · Qty 60 · 2 repeats · Dr Rahman · Take with breakfast')).toBeInTheDocument();
+  });
+
   it('starts with the person; an episode shows its touchpoints, and clicking it again hides them', async () => {
     const { user } = setup();
     const chest = eoc(/^Chest pain admission/);

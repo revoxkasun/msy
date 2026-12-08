@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
+import { ScriptDialog } from './ScriptDialog';
 import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint } from './data';
 import {
   IconArrow,
@@ -191,6 +192,9 @@ function FormButtons({ onCancel, save = 'Save' }: { onCancel: () => void; save?:
     </div>
   );
 }
+
+/** Sections whose Add opens the full prescription form. */
+const SCRIPT_SECTIONS = ['scripts', 'meds'];
 
 function AddItemForm({ onAdd, onCancel, sectionTitle }: { onAdd: (title: string, detail: string) => void; onCancel: () => void; sectionTitle: string }) {
   return (
@@ -722,7 +726,18 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
         const checklist = s.kind === 'checklist';
         return (
           <>
-            {isEditing && (
+            {isEditing && SCRIPT_SECTIONS.includes(s.id) && (
+              <ScriptDialog
+                patient={patient}
+                eocId={eoc?.id}
+                onClose={stop}
+                onAdd={(item) => {
+                  setItems(s.id, (items) => [{ id: newId(), ...item }, ...items], [`Added to ${s.title.toLowerCase()}`, item.title]);
+                  stop();
+                }}
+              />
+            )}
+            {isEditing && !SCRIPT_SECTIONS.includes(s.id) && (
               <AddItemForm
                 sectionTitle={s.title}
                 onCancel={stop}

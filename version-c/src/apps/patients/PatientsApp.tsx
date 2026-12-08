@@ -1,7 +1,8 @@
 import './patients.css';
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { useNow } from '../../components/useNow';
 import { PatientCanvas, type CanvasAdd } from './Canvas';
+import { Modal } from './Modal';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
@@ -130,40 +131,6 @@ function PatientList({
 }
 
 /* ------------------------------------------------------------------ */
-
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
-    return () => prev?.focus?.();
-  }, []);
-  return (
-    <div className="pt-modal-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={ref}
-        className="pt-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            onClose();
-          }
-        }}
-      >
-        <header className="pt-modal__header">
-          <h2 className="pt-modal__title">{title}</h2>
-          <button type="button" className="pt-icon-btn" aria-label="Close" onClick={onClose}>
-            <IconClose size={18} />
-          </button>
-        </header>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 function InfoDialog({ patient, onClose }: { patient: Patient; onClose: () => void }) {
   const [tab, setTab] = useState<'details' | 'people' | 'content'>('details');
