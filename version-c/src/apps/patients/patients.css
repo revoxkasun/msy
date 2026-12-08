@@ -313,43 +313,6 @@
 }
 
 /* Tag dots: 10px, overlapping. */
-.pt-tags {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  isolation: isolate;
-}
-
-.pt-tag {
-  position: relative;
-  width: 10px;
-  height: 10px;
-  border: 1px solid rgba(0, 0, 0, 0.6);
-  border-radius: 99px;
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8);
-}
-
-.pt-tag + .pt-tag {
-  margin-left: -4px;
-}
-
-.pt-tag:first-child {
-  z-index: 2;
-}
-
-.pt-tag--red {
-  background: #f86368;
-}
-.pt-tag--green {
-  background: #00bd00;
-}
-.pt-tag--blue {
-  background: #2f8cff;
-}
-.pt-tag--amber {
-  background: #f5a623;
-}
-
 /* The in-app Minion: a glass pill at the bottom left. */
 .pt-minion {
   position: absolute;

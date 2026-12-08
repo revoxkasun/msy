@@ -6,7 +6,7 @@ import { Modal } from './Modal';
 import { PatientAvatar } from './PatientAvatar';
 import { accessFor, forAccess } from './access';
 import type { Role } from '../../os/roles';
-import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Tag, type Touchpoint, emptyProfile, PEOPLE } from './data';
+import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
 import { MinionPanel, type CaraCanvas } from './Minion';
@@ -55,17 +55,6 @@ type Dialog = { kind: 'info' } | { kind: 'share' } | null;
 
 /* ------------------------------------------------------------------ */
 
-function TagDots({ tags }: { tags: Tag[] }) {
-  if (!tags.length) return null;
-  return (
-    <span className="pt-tags" aria-label={`Tags: ${tags.map((t) => t.name).join(', ')}`} role="img">
-      {tags.map((t) => (
-        <span key={t.name} className={`pt-tag pt-tag--${t.color}`} />
-      ))}
-    </span>
-  );
-}
-
 function AvatarStack({ people, max = 4 }: { people: { id: string; name: string; avatar: string }[]; max?: number }) {
   const shown = people.slice(0, max);
   const more = people.length - shown.length;
@@ -85,13 +74,13 @@ function Spinner() {
 
 /* ------------------------------------------------------------------ */
 
-/** Matches a search: name, MRN, location or a tag. */
+/** Matches a search: name, MRN or location. */
 function matches(p: Patient, q: string) {
   const query = q.trim().toLowerCase();
   if (!query) return true;
   const digits = query.replace(/\s/g, '');
   return (
-    [p.name, p.location, ...p.tags.map((t) => t.name)].some((v) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(query.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) ||
+    [p.name, p.location].some((v) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(query.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) ||
     (/^\d+$/.test(digits) && p.mrn.replace(/\s/g, '').includes(digits))
   );
 }
@@ -130,7 +119,6 @@ function PatientList({
                   <IconPin size={14} />
                 </span>
               )}
-              <TagDots tags={p.tags} />
             </button>
             <button type="button" className="pt-nav__pin" aria-label={`${p.pinned ? 'Unpin' : 'Pin'} ${p.name}`} title={p.pinned ? 'Unpin' : 'Pin'} onClick={() => onTogglePin(p.id)}>
               {p.pinned ? <IconUnpin size={16} /> : <IconPin size={16} />}
@@ -163,8 +151,6 @@ function InfoDialog({ patient, onClose }: { patient: Patient; onClose: () => voi
             <dd>{patient.location}</dd>
             <dt>Owner</dt>
             <dd>{owner}</dd>
-            <dt>Tags</dt>
-            <dd>{patient.tags.length ? patient.tags.map((t) => t.name).join(', ') : 'None'}</dd>
             <dt>Age</dt>
             <dd>
               {patient.age} · {patient.sex}
@@ -618,7 +604,6 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                     ) : (
                       <h2 className="pt-title">{patient.name}</h2>
                     )}
-                    <TagDots tags={patient.tags} />
                     <MenuButton label={`${patient.name} menu`} items={titleItems} className="pt-icon-btn pt-icon-btn--caret">
                       <IconCaret size={20} />
                     </MenuButton>

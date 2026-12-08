@@ -218,7 +218,7 @@ describe('Patients app', () => {
     expect(screen.queryByRole('button', { name: 'View all' })).not.toBeInTheDocument();
   });
 
-  it('search filters the list by name, MRN, location or tag', async () => {
+  it('search filters the list by name, MRN or location', async () => {
     const { user } = setup();
     const search = screen.getByRole('searchbox', { name: 'Search patients' });
     const names = () => within(nav()).queryAllByRole('button', { name: /^(?!Pin|Unpin)/ }).map((b) => b.textContent?.trim());
