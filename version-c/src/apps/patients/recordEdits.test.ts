@@ -41,3 +41,15 @@ describe('Cara on a record', () => {
     expect(planEdit('Delete the unicorn', tpCtx)).toEqual({ error: expect.stringMatching(/couldn’t find/) });
   });
 });
+
+describe('Cara on contact details', () => {
+  it('reads preferences, reminders, interpreter and needs', () => {
+    expect(plan('Turn off SMS reminders', meCtx)).toMatchObject({ edit: { field: 'reminders', value: 'Off' }, before: 'On' });
+    expect(plan('Prefers a phone call', meCtx)).toMatchObject({ edit: { field: 'preferred', value: 'Phone' }, before: 'SMS' });
+    expect(plan('Needs a Mandarin interpreter', meCtx)).toMatchObject({ edit: { field: 'interpreter', value: 'Mandarin' }, after: 'Mandarin' });
+    expect(plan('Change best time to before 10am', meCtx)).toMatchObject({ edit: { field: 'bestTime', value: 'Before 10am' } });
+    expect(plan('Change email to Charlotte.M@Example.com', meCtx)).toMatchObject({ edit: { field: 'email', value: 'charlotte.m@example.com' } });
+    const fx = applyEdit(plan('Turn off SMS reminders', meCtx), meCtx);
+    expect(fx.patient!(p).profile!.reminders).toBe(false);
+  });
+});

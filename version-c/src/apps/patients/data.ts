@@ -128,6 +128,15 @@ export interface Profile {
   postal?: string;
   language: string;
   gp: string;
+  /** How they'd like to be reached, and when. */
+  preferred?: 'Phone' | 'SMS' | 'Email';
+  bestTime?: string;
+  /** An interpreter's language, when one is needed. */
+  interpreter?: string;
+  /** Hearing, sight, memory or other needs when talking with them. */
+  needs?: string;
+  /** Appointment reminders by SMS: consented or not. */
+  reminders?: boolean;
   contacts: Contact[];
   covers: Cover[];
   invoices: Invoice[];
@@ -269,6 +278,9 @@ const PROFILES: Record<string, Profile> = {
     postal: 'PO Box 418, Glebe NSW 2037',
     language: 'English',
     gp: 'Dr Helen Marsh, Glebe Family Practice',
+    preferred: 'SMS',
+    bestTime: 'After 4pm',
+    reminders: true,
     contacts: [
       { name: 'Emily Mitchell', relation: 'Daughter', phone: '0413 222 870', kin: true },
       { name: 'Mark Mitchell', relation: 'Husband', phone: '0400 118 342' },
@@ -293,6 +305,10 @@ const PROFILES: Record<string, Profile> = {
     address: '7/22 Station Road, Auburn NSW 2144',
     language: 'English, Tamil',
     gp: 'Dr Anil Varma, Auburn Medical Centre',
+    preferred: 'Phone',
+    bestTime: 'Mornings',
+    needs: 'Gets breathless on long calls: keep them short',
+    reminders: true,
     contacts: [{ name: 'Karen Thompson', relation: 'Wife', phone: '0421 330 785', kin: true }],
     covers: [medicare('3106 27741 2', '09/2028'), { name: 'Pensioner concession', number: '412 337 109K', expires: '03/2027', active: true }],
     invoices: [
@@ -308,6 +324,10 @@ const PROFILES: Record<string, Profile> = {
     address: 'Room 12, Wattle Grove Aged Care, Ryde NSW 2112',
     language: 'English',
     gp: 'Dr Peter Lam, Ryde Medical',
+    preferred: 'Phone',
+    bestTime: 'Through the nursing desk',
+    needs: 'Hard of hearing: left ear better, speak slowly and face her',
+    reminders: false,
     contacts: [
       { name: 'Michael Holloway', relation: 'Son', phone: '0418 702 551', kin: true },
       { name: 'Wattle Grove nursing desk', relation: 'Aged care', phone: '02 9555 4400' },

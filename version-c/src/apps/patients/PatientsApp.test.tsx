@@ -71,6 +71,25 @@ describe('Patients app', () => {
     expect(screen.queryByRole('complementary', { name: /drawer$/ })).not.toBeInTheDocument();
   });
 
+  it('the contact card shows how to reach the patient, who to call instead, and how to talk with them', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /^Contact: / }));
+    const card = within(screen.getByRole('region', { name: 'Name & contact' }));
+    const reach = within(card.getByRole('group', { name: 'Reach Charlotte' }));
+    expect(reach.getByRole('link', { name: 'Call Charlotte' })).toHaveAttribute('href', 'tel:0412555019');
+    expect(reach.getByRole('link', { name: 'Message Charlotte' })).toHaveAttribute('href', 'sms:0412555019');
+    expect(reach.getByRole('link', { name: 'Email Charlotte' })).toHaveAttribute('href', 'mailto:charlotte.mitchell@example.com');
+    expect(reach.getByText('Prefers SMS')).toBeInTheDocument();
+    expect(reach.getByText('After 4pm', { exact: false })).toBeInTheDocument();
+    const kin = within(card.getByRole('group', { name: 'If there’s no answer' }));
+    expect(kin.getByText('Emily Mitchell')).toBeInTheDocument();
+    expect(kin.getByRole('link', { name: 'Call Emily Mitchell' })).toHaveAttribute('href', 'tel:0413222870');
+    expect(within(card.getByRole('group', { name: 'Talking with Charlotte' })).getByText('Not needed')).toBeInTheDocument();
+    expect(card.getByText('SMS on')).toBeInTheDocument();
+    // Allergies live on the patient card, not with contact details.
+    expect(card.queryByText('Penicillin')).not.toBeInTheDocument();
+  });
+
   it('Cara changes what the drawer shows, and turns it to the card she changes', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /^Contact: / }));

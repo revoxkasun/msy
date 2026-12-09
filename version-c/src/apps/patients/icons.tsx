@@ -280,3 +280,10 @@ export const IconCopy = (p: IconProps) => (
     <path d="M13 7V5.5a2 2 0 0 0-2-2H5.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7" />
   </Icon>
 );
+
+export const IconMail = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5.5" width="13" height="9.5" rx="2" />
+    <path d="M4 6.5l6 4.5 6-4.5" />
+  </Icon>
+);

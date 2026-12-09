@@ -21,7 +21,7 @@ export type RecordEdit =
   | { op: 'addTp'; tp: Touchpoint }
   | { op: 'deleteTp' };
 
-type ContactField = 'phone' | 'email' | 'address' | 'gp' | 'language';
+type ContactField = 'phone' | 'email' | 'address' | 'gp' | 'language' | 'preferred' | 'bestTime' | 'interpreter' | 'needs' | 'reminders';
 
 /** A change Cara proposes: what it does, where, and before → after. */
 export interface Proposal {
@@ -53,7 +53,7 @@ export const recordTitle = ({ patient, record }: Pick<RecordContext, 'patient' |
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const clean = (s: string) => cap(s.trim().replace(/^["'“‘]|["'”’.]$/g, '').trim());
 const STATUS_LABEL: Record<string, string> = { done: 'Done', scheduled: 'Scheduled', review: 'Review', active: 'Active', closed: 'Closed' };
-const FIELD_LABEL: Record<ContactField, string> = { phone: 'Phone', email: 'Email', address: 'Address', gp: 'GP', language: 'Language' };
+const FIELD_LABEL: Record<ContactField, string> = { phone: 'Phone', email: 'Email', address: 'Address', gp: 'GP', language: 'Language', preferred: 'Preferred contact', bestTime: 'Best time', interpreter: 'Interpreter', needs: 'Communication needs', reminders: 'SMS reminders' };
 
 /** Words in an item's title that a request has to mention for Cara to pick it. */
 const keyWords = (s: string) =>
@@ -197,11 +197,31 @@ export function planEdit(text: string, ctx: RecordContext): Proposal | { error: 
 
   // The patient's own details.
   if (record.kind === 'patient') {
-    const field: ContactField | null = /\b(phone|mobile|number)\b/.test(t) ? 'phone' : /\be-?mail\b/.test(t) ? 'email' : /\b(gp|doctor)\b/.test(t) ? 'gp' : /\blanguage\b/.test(t) ? 'language' : /\baddress\b/.test(t) && /\b(change|update|set|edit|moved)\b/.test(t) ? 'address' : null;
-    if (field && /\b(change|update|set|edit|new|moved|is now)\b/.test(t)) {
-      const v = valueAfter(text, /\b(phone|mobile|number|e-?mail|gp|doctor|language|address)\b/i).replace(/\.$/, '');
+    const pr = patient.profile as Profile;
+    // Reminders on or off.
+    if (/\breminders?\b/.test(t) && /\b(on|off|stop|start|enable|disable|turn|no|yes|consent)\b/.test(t)) {
+      const on = !/\b(off|stop|disable|no|don’t|don't|opt out)\b/.test(t);
+      if (!!pr.reminders === on) return { error: `SMS reminders are already ${on ? 'on' : 'off'}.` };
+      return { edit: { op: 'contact', field: 'reminders', value: on ? 'On' : 'Off' }, section: 'contact', label: on ? 'Turn on SMS reminders' : 'Turn off SMS reminders', before: pr.reminders ? 'On' : 'Off', after: on ? 'On' : 'Off' };
+    }
+    // How they'd like to be reached.
+    const pref = /\bprefer\w*\b|\bpreferred\b/.test(t) ? (/\b(sms|text)\b/.test(t) ? 'SMS' : /\be-?mail\b/.test(t) ? 'Email' : /\b(phone|call)\b/.test(t) ? 'Phone' : null) : null;
+    if (pref && !/\btime\b/.test(t)) return { edit: { op: 'contact', field: 'preferred', value: pref }, section: 'contact', label: 'Change preferred contact', before: pr.preferred ?? 'No preference', after: pref };
+    // Interpreter.
+    if (/\binterpreter\b/.test(t)) {
+      if (/\b(no|not|doesn’t|doesn't|remove)\b/.test(t)) return { edit: { op: 'contact', field: 'interpreter', value: '' }, section: 'contact', label: 'Interpreter', before: pr.interpreter || 'Not needed', after: 'Not needed' };
+      const lang = text.match(/\b([A-Z][a-z]+)\s+interpreter\b/)?.[1] ?? text.match(/\binterpreter\b.*?\b(?:for|in)\s+([A-Za-z]+)/i)?.[1] ?? valueAfter(text, /\binterpreter\b/i);
+      if (!lang) return { error: 'Which language does the interpreter need?' };
+      return { edit: { op: 'contact', field: 'interpreter', value: cap(lang) }, section: 'contact', label: 'Interpreter', before: pr.interpreter || 'Not needed', after: cap(lang) };
+    }
+    const field: ContactField | null = /\b(best time|call time|when to call)\b/.test(t) ? 'bestTime' : /\b(needs?|hearing|deaf|sight|vision|memory)\b/.test(t) && /\b(add|change|update|set|note)\b/.test(t) ? 'needs' : /\b(phone|mobile|number)\b/.test(t) ? 'phone' : /\be-?mail\b/.test(t) ? 'email' : /\b(gp|doctor)\b/.test(t) ? 'gp' : /\blanguage\b/.test(t) ? 'language' : /\baddress\b/.test(t) && /\b(change|update|set|edit|moved)\b/.test(t) ? 'address' : null;
+    if (field && /\b(change|update|set|edit|new|moved|is now|add|note)\b/.test(t)) {
+      const raw = valueAfter(text, /\b(phone|mobile|number|e-?mail|gp|doctor|language|address|time|call|needs?)\b/i).replace(/\.$/, '').trim();
+      // Emails stay as typed, in lower case; everything else starts with a capital.
+      const v = field === 'email' ? raw.toLowerCase() : field === 'phone' ? raw : clean(raw);
       if (!v) return { error: `What’s the new ${FIELD_LABEL[field].toLowerCase()}?` };
-      return { edit: { op: 'contact', field, value: v }, section: field === 'address' && doc.sections.addresses ? 'addresses' : 'contact', label: `Change ${FIELD_LABEL[field].toLowerCase()}`, before: (patient.profile as Profile)[field] || 'Not added', after: v };
+      const before = String(pr[field as keyof Profile] ?? '') || 'Not added';
+      return { edit: { op: 'contact', field, value: v }, section: field === 'address' && doc.sections.addresses ? 'addresses' : 'contact', label: `Change ${FIELD_LABEL[field].toLowerCase()}`, before, after: v };
     }
   }
 
@@ -301,7 +321,7 @@ export function applyEdit(p: Proposal, ctx: Pick<RecordContext, 'patient' | 'rec
       return { doc: (d) => touch({ ...d, sticky: e.value }, p.section, ['Edited sticky note', `${e.value || 'Removed'} · ${BY}`]) };
     case 'contact':
       return {
-        patient: (pt) => ({ profile: { ...pt.profile, [e.field]: e.value } }),
+        patient: (pt) => ({ profile: { ...pt.profile, [e.field]: e.field === 'reminders' ? e.value === 'On' : e.field === 'interpreter' || e.field === 'preferred' ? e.value || undefined : e.value } }),
         doc: (d) =>
           touch(
             e.field === 'address' && d.sections.addresses
@@ -324,7 +344,13 @@ export function recordSuggestions(ctx: RecordContext, only?: string[]): string[]
   const out: string[] = [];
   if (only && record.kind === 'patient') {
     const has = (id: string) => only.includes(id);
-    if (has('contact')) out.push('Change phone to 0412 000 111', `Change email to ${first.toLowerCase()}@example.com`, 'Change GP to Dr Amy Chen');
+    if (has('contact')) {
+      const pr = patient.profile;
+      out.push('Change phone to 0412 000 111');
+      out.push(pr.preferred === 'SMS' ? 'Prefers a phone call' : 'Prefers SMS');
+      out.push(pr.reminders ? 'Turn off SMS reminders' : 'Turn on SMS reminders');
+      out.push(pr.interpreter ? 'No interpreter needed' : 'Needs a Mandarin interpreter');
+    }
     if (has('notes')) {
       out.push(`Add a note: ${first} prefers morning calls`);
       const note = doc.sections.notes?.items[0];

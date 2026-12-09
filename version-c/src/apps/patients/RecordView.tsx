@@ -19,6 +19,7 @@ import {
   IconNote,
   IconPencil,
   IconPhone,
+  IconMail,
   IconPill,
   IconPin,
   IconPlus,
@@ -635,6 +636,8 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
 
       case 'contact': {
         const pr = patient.profile;
+        const first = patient.name.split(' ')[0];
+        const kin = pr.contacts.find((c) => c.kin) ?? pr.contacts[0];
         if (isEditing)
           return (
             <form
@@ -643,7 +646,21 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 const v = (k: string) => String(f.get(k) ?? '').trim();
-                onUpdatePatient({ profile: { ...pr, phone: v('phone'), email: v('email'), address: v('address'), language: v('language'), gp: v('gp') } });
+                onUpdatePatient({
+                  profile: {
+                    ...pr,
+                    phone: v('phone'),
+                    email: v('email'),
+                    preferred: (v('preferred') || undefined) as typeof pr.preferred,
+                    bestTime: v('bestTime'),
+                    address: v('address'),
+                    language: v('language'),
+                    interpreter: v('interpreter'),
+                    needs: v('needs'),
+                    gp: v('gp'),
+                    reminders: f.get('reminders') === 'on',
+                  },
+                });
                 onDoc((d) => touch(d, s.id, ['Edited contact details', patient.name]));
                 stop();
               }}
@@ -654,63 +671,155 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
               <Field label="Email">
                 <input name="email" className="pt-input" defaultValue={pr.email} />
               </Field>
+              <div className="pt-form__row">
+                <Field label="Prefers">
+                  <select name="preferred" className="pt-input" defaultValue={pr.preferred ?? ''}>
+                    <option value="">No preference</option>
+                    <option>Phone</option>
+                    <option>SMS</option>
+                    <option>Email</option>
+                  </select>
+                </Field>
+                <Field label="Best time">
+                  <input name="bestTime" className="pt-input" defaultValue={pr.bestTime ?? ''} placeholder="e.g. After 4pm" />
+                </Field>
+              </div>
               <Field label="Address">
                 <input name="address" className="pt-input" defaultValue={pr.address} />
               </Field>
-              <Field label="Language">
-                <input name="language" className="pt-input" defaultValue={pr.language} />
+              <div className="pt-form__row">
+                <Field label="Language">
+                  <input name="language" className="pt-input" defaultValue={pr.language} />
+                </Field>
+                <Field label="Interpreter">
+                  <input name="interpreter" className="pt-input" defaultValue={pr.interpreter ?? ''} placeholder="Not needed" />
+                </Field>
+              </div>
+              <Field label="Communication needs">
+                <input name="needs" className="pt-input" defaultValue={pr.needs ?? ''} placeholder="Hearing, sight, memory…" />
               </Field>
               <Field label="GP">
                 <input name="gp" className="pt-input" defaultValue={pr.gp} />
               </Field>
+              <label className="pt-check-row">
+                <input type="checkbox" name="reminders" className="pt-check" defaultChecked={!!pr.reminders} />
+                SMS appointment reminders
+              </label>
               <FormButtons onCancel={stop} />
             </form>
           );
+        const tel = (n: string) => `tel:${n.replace(/\s/g, '')}`;
         return (
-          <>
-            <p className="pt-sec__name">{patient.name}</p>
-            <p className="pt-sec__meta">
-              {patient.age ? `${patient.age} years · ${patient.sex}` : 'Age not added'}
-              {pr.dob && ` · Born ${pr.dob}`}
+          <div className="pt-contact">
+            <p className="pt-contact__id">
+              {patient.age ? `${patient.age} · ${patient.sex}` : patient.sex}
+              {pr.dob && ` · Born ${pr.dob}`} · <span className="pt-nowrap">MRN {patient.mrn}</span>
             </p>
-            <dl className="pt-kv">
-              <dt>MRN</dt>
-              <dd>{patient.mrn}</dd>
-              <dt>Phone</dt>
-              <dd>
-                <Copyable value={pr.phone} label="phone">{pr.phone || '—'}</Copyable>
-              </dd>
-              <dt>Email</dt>
-              <dd>
-                <Copyable value={pr.email} label="email">
+
+            <div className="pt-contact__group" role="group" aria-label={`Reach ${first}`}>
+              <span className="pt-contact__label">Reach {first}</span>
+              <div className="pt-contact__row">
+                <span className="pt-contact__icon" aria-hidden="true">
+                  <IconPhone size={16} />
+                </span>
+                <span className="pt-contact__main">
+                  {pr.phone ? <Copyable value={pr.phone} label="phone">{pr.phone}</Copyable> : <span className="pt-contact__none">No phone</span>}
+                  <span className="pt-contact__sub">Mobile</span>
+                </span>
+                {pr.phone && (
+                  <span className="pt-contact__acts">
+                    <a className="pt-contact__act" href={tel(pr.phone)} aria-label={`Call ${first}`} data-tip="Call">
+                      <IconPhone size={15} />
+                    </a>
+                    <a className="pt-contact__act" href={`sms:${pr.phone.replace(/\s/g, '')}`} aria-label={`Message ${first}`} data-tip="SMS">
+                      <IconChat size={15} />
+                    </a>
+                  </span>
+                )}
+              </div>
+              <div className="pt-contact__row">
+                <span className="pt-contact__icon" aria-hidden="true">
+                  <IconMail size={16} />
+                </span>
+                <span className="pt-contact__main">
                   {pr.email ? (
-                    <span>
-                      {pr.email.split('@')[0]}
-                      {pr.email.includes('@') && (
-                        <>
-                          <wbr />@{pr.email.split('@').slice(1).join('@')}
-                        </>
-                      )}
-                    </span>
+                    <Copyable value={pr.email} label="email">
+                      <span>
+                        {pr.email.split('@')[0]}
+                        {pr.email.includes('@') && (
+                          <>
+                            <wbr />@{pr.email.split('@').slice(1).join('@')}
+                          </>
+                        )}
+                      </span>
+                    </Copyable>
                   ) : (
-                    '—'
+                    <span className="pt-contact__none">No email</span>
                   )}
-                </Copyable>
-              </dd>
-              <dt>Address</dt>
-              <dd>
-                <Copyable value={pr.address} label="address">{pr.address || '—'}</Copyable>
-              </dd>
-              <dt>Language</dt>
-              <dd>{pr.language || '—'}</dd>
-              <dt>GP</dt>
-              <dd>
-                <Copyable value={pr.gp} label="GP">{pr.gp || '—'}</Copyable>
-              </dd>
-              <dt>Allergies</dt>
-              <dd>{patient.allergies.length ? patient.allergies.map((a) => <Pill key={a} tone="red">{a}</Pill>) : 'None known'}</dd>
-            </dl>
-          </>
+                  <span className="pt-contact__sub">Email</span>
+                </span>
+                {pr.email && (
+                  <span className="pt-contact__acts">
+                    <a className="pt-contact__act" href={`mailto:${pr.email}`} aria-label={`Email ${first}`} data-tip="Email">
+                      <IconMail size={16} />
+                    </a>
+                  </span>
+                )}
+              </div>
+              {(pr.preferred || pr.bestTime) && (
+                <p className="pt-contact__pref">
+                  {pr.preferred && <b>Prefers {pr.preferred === 'SMS' ? 'SMS' : pr.preferred.toLowerCase()}</b>}
+                  {pr.preferred && pr.bestTime && ' · '}
+                  {pr.bestTime}
+                </p>
+              )}
+            </div>
+
+            {kin && (
+              <div className="pt-contact__group" role="group" aria-label="If there’s no answer">
+                <span className="pt-contact__label">If there’s no answer</span>
+                <div className="pt-contact__row">
+                  <span className="pt-contact__icon" aria-hidden="true">
+                    <IconUsers size={16} />
+                  </span>
+                  <span className="pt-contact__main">
+                    <span className="pt-contact__name">{kin.name}</span>
+                    <span className="pt-contact__sub">
+                      {kin.relation}
+                      {kin.kin && ' · Next of kin'} · {kin.phone}
+                    </span>
+                  </span>
+                  <span className="pt-contact__acts">
+                    <a className="pt-contact__act" href={tel(kin.phone)} aria-label={`Call ${kin.name}`} data-tip="Call">
+                      <IconPhone size={15} />
+                    </a>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-contact__group" role="group" aria-label={`Talking with ${first}`}>
+              <span className="pt-contact__label">Talking with {first}</span>
+              <dl className="pt-kv">
+                <dt>Language</dt>
+                <dd>{pr.language || '—'}</dd>
+                <dt>Interpreter</dt>
+                <dd>{pr.interpreter ? <Pill tone="amber">{pr.interpreter}</Pill> : 'Not needed'}</dd>
+              </dl>
+              {pr.needs && <p className="pt-contact__needs">{pr.needs}</p>}
+            </div>
+
+            <div className="pt-contact__group" role="group" aria-label="Address and GP">
+              <dl className="pt-kv">
+                <dt>Home</dt>
+                <dd>{pr.address ? <Copyable value={pr.address} label="address">{pr.address}</Copyable> : '—'}</dd>
+                <dt>GP</dt>
+                <dd>{pr.gp ? <Copyable value={pr.gp} label="GP">{pr.gp}</Copyable> : '—'}</dd>
+                <dt>Reminders</dt>
+                <dd>{pr.reminders ? <Pill tone="green">SMS on</Pill> : <Pill>Off</Pill>}</dd>
+              </dl>
+            </div>
+          </div>
         );
       }
 
