@@ -213,6 +213,17 @@ function ShareDialog({ patient, onClose, onCopy }: { patient: Patient; onClose: 
 
 /* ------------------------------------------------------------------ */
 
+/** A person-summary line opens just its cards, in a drawer at the right of the canvas. */
+const DRAWERS: Record<string, { title: string; ids: string[] }> = {
+  contact: { title: 'Contact', ids: ['contact'] },
+  billing: { title: 'Billing', ids: ['billing'] },
+  covers: { title: 'Covers', ids: ['covers'] },
+  notes: { title: 'Notes', ids: ['notes'] },
+  scripts: { title: 'Scripts & results', ids: ['scripts', 'results'] },
+  contacts: { title: 'Contacts & addresses', ids: ['contacts', 'addresses'] },
+};
+const drawerFor = (section: string) => Object.keys(DRAWERS).find((k) => DRAWERS[k].ids.includes(section)) ?? null;
+
 export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize, role }: Props) {
   const access = useMemo(() => accessFor(role), [role]);
   const now = useNow(15_000).getTime();
@@ -237,6 +248,8 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   const [caraGlow, setCaraGlow] = useState<string | null>(null);
   // On an open record: the card Cara is working on, and the one she just changed.
   const [caraFocus, setCaraFocus] = useState<string | null>(null);
+  // The person-summary drawer: which line is open, or none.
+  const [drawer, setDrawer] = useState<string | null>(null);
   const [caraChanged, setCaraChanged] = useState<{ id: string; n: number } | null>(null);
   const [caraWorking, setCaraWorking] = useState(false);
   /** How much of the window Cara's panel covers on a small screen. */
@@ -487,6 +500,23 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   useEffect(() => {
     if (inlineDoc && !docs[inlineDoc.key]) setDocs((d) => ({ ...d, [inlineDoc.key]: inlineDoc }));
   }, [inlineDoc, docs]);
+  // The drawer shows the person's record, a few cards of it.
+  const drawerDoc = docFor(drawer && patient ? { kind: 'patient' } : null);
+  useEffect(() => {
+    if (drawerDoc && !docs[drawerDoc.key]) setDocs((d) => ({ ...d, [drawerDoc.key]: drawerDoc }));
+  }, [drawerDoc, docs]);
+  // A record's layer, or another patient, closes it.
+  useEffect(() => {
+    if (inline) setDrawer(null);
+  }, [inline]);
+  useEffect(() => setDrawer(null), [patient?.id]);
+  const openDrawer = (focus: string) => {
+    setInline(null);
+    setDrawer(focus);
+    setCaraFocus(null);
+    if (access.cara) setMinionOpen(true);
+  };
+
   const inlineTitle = !patient || !inline ? '' : inline.kind === 'patient' ? patient.name : inline.kind === 'eoc' ? patient.eocs.find((e) => e.id === inline.eocId)?.title ?? '' : patient.eocs.find((e) => e.id === inline.eocId)?.touchpoints.find((t) => t.id === inline.tpId)?.title ?? '';
 
   const layerOpen = !!(patient && inline && inlineDoc && inlineRef);
@@ -501,29 +531,43 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   }, [layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Cara on the open record: she reads it and proposes changes; applied, they land here. */
-  const caraRecord: CaraRecord | null =
-    layerOpen && patient && inlineDoc && inlineRef
-      ? {
-          key: inlineDoc.key,
-          ctx: { patient, record: inlineRef, doc: forAccess(inlineDoc, access), prescribe: access.prescribe },
-          readOnly: !owned,
-          focus: setCaraFocus,
-          apply: (prop) => {
-            const fx = applyEdit(prop, { patient, record: inlineRef });
-            const key = inlineDoc.key;
-            if (fx.doc) setDocs((d) => ({ ...d, [key]: fx.doc!(d[key] ?? inlineDoc) }));
-            if (fx.patient) update(patient.id, fx.patient);
-            if (inlineRef.kind !== 'patient') {
-              if (fx.eoc) updateEoc(patient.id, inlineRef.eocId, fx.eoc);
-              if (fx.tp && inlineRef.kind === 'tp') updateTp(patient.id, inlineRef.eocId, inlineRef.tpId, fx.tp);
-            }
-            if (fx.close) {
-              setInline(null);
-              showToast(`${prop.before} deleted`);
-            } else setCaraChanged((c) => ({ id: prop.section, n: (c?.n ?? 0) + 1 }));
-          },
+  const caraRecord: CaraRecord | null = (() => {
+    if (!patient) return null;
+    const layer = layerOpen && inlineDoc && inlineRef;
+    const ref: RecordRef | null = layer ? inlineRef : drawer && drawerDoc ? { kind: 'patient' } : null;
+    const doc = layer ? inlineDoc : drawer ? drawerDoc : undefined;
+    if (!ref || !doc) return null;
+    return {
+      // One key for the drawer, whichever card it shows: Cara keeps working when it turns.
+      key: layer ? doc.key : `${doc.key}#drawer`,
+      title: layer ? undefined : `${patient.name.split(' ')[0]}’s ${DRAWERS[drawer!].title.toLowerCase()}`,
+      only: layer ? undefined : DRAWERS[drawer!].ids,
+      ctx: { patient, record: ref, doc: forAccess(doc, access), prescribe: access.prescribe },
+      readOnly: !owned,
+      focus: (id) => {
+        setCaraFocus(id);
+        // Cara works on a card the drawer doesn't show: the drawer turns to it.
+        if (id && !layer && !DRAWERS[drawer!].ids.includes(id)) {
+          const next = drawerFor(id);
+          if (next) setDrawer(next);
         }
-      : null;
+      },
+      apply: (prop) => {
+        const fx = applyEdit(prop, { patient, record: ref });
+        const key = doc.key;
+        if (fx.doc) setDocs((d) => ({ ...d, [key]: fx.doc!(d[key] ?? doc) }));
+        if (fx.patient) update(patient.id, fx.patient);
+        if (ref.kind !== 'patient') {
+          if (fx.eoc) updateEoc(patient.id, ref.eocId, fx.eoc);
+          if (fx.tp && ref.kind === 'tp') updateTp(patient.id, ref.eocId, ref.tpId, fx.tp);
+        }
+        if (fx.close) {
+          setInline(null);
+          showToast(`${prop.before} deleted`);
+        } else setCaraChanged((c) => ({ id: prop.section, n: (c?.n ?? 0) + 1 }));
+      },
+    };
+  })();
 
   const cardRefreshing = patient ? !!refreshing[patient.id] : false;
 
@@ -667,7 +711,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                   setInline(null);
                 }}
                 onOpen={(eid, tid) => openRecord(tid ? { kind: 'tp', eocId: eid, tpId: tid } : { kind: 'eoc', eocId: eid })}
-                onOpenProfile={(focus) => openRecord({ kind: 'patient', focus })}
+                onOpenProfile={(focus) => (focus && DRAWERS[focus] ? openDrawer(focus) : openRecord({ kind: 'patient', focus }))}
                 busy={cardRefreshing}
                 scanId={caraOpenFor(minionOpen) ? caraScan : null}
                 ghost={caraOpenFor(minionOpen) ? caraGhost : null}
@@ -676,6 +720,35 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                 rightInset={caraOpenFor(minionOpen) ? panelCover : 0}
                 onAdd={owned ? addFromCanvas : undefined}
               />
+              {drawer && drawerDoc && (
+                <aside
+                  className="pt-drawer"
+                  key={drawer}
+                  role="complementary"
+                  aria-label={`${DRAWERS[drawer].title} drawer`}
+                  style={minionOpen && panelCover ? { right: panelCover + 12 } : undefined}
+                >
+                  <RecordView
+                    variant="drawer"
+                    only={DRAWERS[drawer].ids}
+                    drawerTitle={DRAWERS[drawer].title}
+                    patient={patient}
+                    record={{ kind: 'patient' }}
+                    doc={forAccess(drawerDoc, access)}
+                    prescribe={access.prescribe}
+                    now={now}
+                    readOnly={!owned}
+                    onDoc={(fn) => setDocs((d) => ({ ...d, [drawerDoc.key]: fn(d[drawerDoc.key] ?? drawerDoc) }))}
+                    onUpdateEoc={(eid, patch) => updateEoc(patient.id, eid, patch)}
+                    onUpdateTp={(eid, tid, patch) => updateTp(patient.id, eid, tid, patch)}
+                    onUpdatePatient={(patch) => update(patient.id, () => patch)}
+                    onOpen={openRecord}
+                    onBack={() => setDrawer(null)}
+                    caraFocus={minionOpen ? caraFocus : null}
+                    changed={caraChanged}
+                  />
+                </aside>
+              )}
           </>
         )}
       </div>

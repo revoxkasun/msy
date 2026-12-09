@@ -43,25 +43,54 @@ describe('Patients app', () => {
     expect(summary.getByRole('button', { name: 'Contacts & addresses: Emily Mitchell, daughter. Open' })).toBeInTheDocument();
   });
 
-  it('a summary line opens the patient record at that section', async () => {
+  it('a summary line opens just its cards in a drawer at the right; Full record opens everything', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /^Billing: / }));
-    const board = screen.getByRole('region', { name: 'Charlotte Mitchell sections' });
-    const names = within(board).getAllByRole('region').map((r) => r.getAttribute('aria-label'));
-    expect(names).toEqual(['Name & contact', 'Addresses', 'Additional contacts', 'Covers', 'Summary & billing', 'Episodes of care', 'Activity log', 'Notes', 'Scripts', 'Results', 'Comms']);
-    const billing = within(board).getByRole('region', { name: 'Summary & billing' });
-    expect(billing).toHaveClass('is-flash');
-    expect(within(billing).getByText('$1,660')).toBeInTheDocument();
-    expect(within(billing).getByText('Echocardiogram')).toBeInTheDocument();
-    expect(within(within(board).getByRole('region', { name: 'Covers' })).getByText('No. 2948 61027 1')).toBeInTheDocument();
-    // A layer of its own over the window: the list and canvas step away.
-    expect(screen.getByRole('dialog', { name: 'Charlotte Mitchell details' })).toContainElement(board);
-    expect(screen.queryByRole('navigation', { name: 'Patient cards' })).not.toBeInTheDocument();
+    // Only the billing card, in a drawer over the canvas: the list and canvas stay.
+    const drawer = screen.getByRole('complementary', { name: 'Billing drawer' });
+    expect(within(drawer).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Summary & billing']);
+    expect(within(drawer).getByText('$1,660')).toBeInTheDocument();
+    expect(within(drawer).getByText('Echocardiogram')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
+    expect(nav()).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Charlotte Mitchell canvas' })).toBeInTheDocument();
 
-    // Episodes and touchpoints open from here too.
-    await user.click(within(within(board).getByRole('region', { name: 'Episodes of care' })).getByRole('button', { name: 'Open HbA1c' }));
-    expect(screen.getByRole('region', { name: 'HbA1c sections' })).toBeInTheDocument();
+    // Another line swaps it; two cards for scripts and results.
+    await user.click(screen.getByRole('button', { name: /^Scripts & results: / }));
+    const scripts = screen.getByRole('complementary', { name: 'Scripts & results drawer' });
+    expect(within(scripts).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Scripts', 'Results']);
+    expect(screen.queryByRole('complementary', { name: 'Billing drawer' })).not.toBeInTheDocument();
+
+    // Close it, or go on to the full record.
+    await user.click(within(scripts).getByRole('button', { name: 'Close drawer' }));
+    expect(screen.queryByRole('complementary', { name: /drawer$/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Covers: / }));
+    await user.click(within(screen.getByRole('complementary', { name: 'Covers drawer' })).getByRole('button', { name: 'Full record' }));
+    const board = screen.getByRole('region', { name: 'Charlotte Mitchell sections' });
+    expect(within(board).getByRole('region', { name: 'Episodes of care' })).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: /drawer$/ })).not.toBeInTheDocument();
   });
+
+  it('Cara changes what the drawer shows, and turns it to the card she changes', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /^Contact: / }));
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    expect(chat.getByText(/I’m on Charlotte’s contact with you/)).toBeInTheDocument();
+    await user.click(within(chat.getByRole('group', { name: 'Try asking' })).getByRole('button', { name: 'Change phone to 0412 000 111' }));
+    let card = await chat.findByRole('listitem', { name: 'Proposed change: Change phone' }, { timeout: 5000 });
+    expect(screen.getByRole('region', { name: 'Name & contact' })).toHaveClass('is-cara');
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(within(screen.getByRole('region', { name: 'Name & contact' })).getByText('0412 000 111')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Contact: 0412 000 111/ })).toBeInTheDocument();
+
+    // A note, asked from the contact drawer: the drawer turns to Notes.
+    await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), 'Add a note: prefers morning calls{Enter}');
+    card = await chat.findByRole('listitem', { name: 'Proposed change: Add to Notes' }, { timeout: 5000 });
+    expect(screen.getByRole('complementary', { name: 'Notes drawer' })).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('Prefers morning calls')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Notes: 4 notes/ })).toBeInTheDocument();
+  }, 15000);
 
   it('contact details and notes edited on the record show on the canvas', async () => {
     const { user } = setup();

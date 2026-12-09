@@ -5,6 +5,7 @@ import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoi
 import {
   IconArrow,
   IconChevron,
+  IconClose,
   IconCopy,
   IconCalendar,
   IconChat,
@@ -68,7 +69,11 @@ interface Props {
   onOpen: (r: RecordRef | null) => void;
   /** 'canvas': shown on the patient canvas, beside its touchpoint, with a Back button instead of breadcrumbs. */
   /** 'layer': its own full-window layer over the app, like Reporting's edit mode. */
-  variant?: 'page' | 'canvas' | 'layer';
+  /** 'drawer': only some cards, in a drawer at the right of the canvas. */
+  variant?: 'page' | 'canvas' | 'layer' | 'drawer';
+  /** Drawer variant: the cards it shows, and its title. */
+  only?: string[];
+  drawerTitle?: string;
   /** Back to the canvas overview (canvas and layer variants). */
   onBack?: () => void;
   /** Layer variant: the window's traffic lights, at the left of its bar. */
@@ -266,9 +271,10 @@ function AddItemForm({ onAdd, onCancel, sectionTitle }: { onAdd: (title: string,
 
 /* ---------------- the page ---------------- */
 
-export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, chrome, actions, caraFocus = null, changed = null, barHandlers, prescribe = true }: Props) {
+export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, only, drawerTitle, chrome, actions, caraFocus = null, changed = null, barHandlers, prescribe = true }: Props) {
   const onLayer = variant === 'layer';
-  const onCanvas = variant === 'canvas' || onLayer;
+  const onDrawer = variant === 'drawer';
+  const onCanvas = variant === 'canvas' || onLayer || onDrawer;
   const isPatient = record.kind === 'patient';
   // The patient's own page has no episode; its sections never ask for one.
   const eoc = (record.kind === 'patient' ? undefined : patient.eocs.find((e) => e.id === record.eocId)) as EOC;
@@ -348,7 +354,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
 
   // On the patient's record, long cards show their first few items; the rest are a click away.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const clip = <T,>(id: string, list: T[], limit = PREVIEW): T[] => (!isPatient || expanded.has(id) ? list : list.slice(0, limit));
+  const clip = <T,>(id: string, list: T[], limit = PREVIEW): T[] => (!isPatient || onDrawer || expanded.has(id) ? list : list.slice(0, limit));
   const more = (id: string, total: number, noun: string, limit = PREVIEW) =>
     isPatient && total > limit ? (
       <button
@@ -928,6 +934,61 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   const title = isPatient ? patient.name : tp ? tp.title : eoc.title;
   const statusLabel = { admitted: ['blue', 'Admitted'], outpatient: ['grey', 'Outpatient'], discharged: ['green', 'Discharged'] }[patient.status] as [Tone, string];
   const status = isPatient ? statusLabel : tp ? TP_STATUS[tp.status] : eoc.status === 'active' ? (['blue', 'Active'] as [Tone, string]) : (['green', 'Closed'] as [Tone, string]);
+
+  if (onDrawer) {
+    const ids = (only ?? []).filter((id) => doc.sections[id]);
+    return (
+      <div
+        className={`pt-record pt-record--drawer${isPatient ? ' pt-record--simple' : ''}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && !(e.target as HTMLElement).closest('form')) {
+            e.stopPropagation();
+            onBack?.();
+          }
+        }}
+      >
+        <header className="pt-drawer__header">
+          <div className="pt-drawer__titles">
+            <h2 className="pt-drawer__title">{drawerTitle ?? doc.sections[ids[0]]?.title}</h2>
+            <span className="pt-drawer__sub">
+              {patient.name}
+              {readOnly && <span className="pt-chip">View only</span>}
+            </span>
+          </div>
+          <button type="button" className="pt-button pt-button--small pt-drawer__full" onClick={() => onOpen({ kind: 'patient' })}>
+            Full record
+          </button>
+          <button type="button" className="pt-icon-btn" aria-label="Close drawer" onClick={onBack}>
+            <IconClose size={16} />
+          </button>
+        </header>
+        <div className="pt-drawer__body">
+          {ids.map((id) => {
+            const s = doc.sections[id];
+            return (
+              <SectionCard
+                key={id}
+                section={s}
+                now={now}
+                readOnly={readOnly}
+                action={actionFor(s)}
+                editing={editing === id}
+                onEdit={() => setEditing(editing === id ? null : id)}
+                dragProps={{ onDragStart: (e) => e.preventDefault(), onDragEnd: () => {} }}
+                dropHint={null}
+                flash={flash === id}
+                cara={caraFocus === id}
+                onDragOver={() => {}}
+                onDrop={() => {}}
+              >
+                {body(s)}
+              </SectionCard>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
-import { SPECIALTY_LABEL, type EOC, type Patient } from './data';
+import { money, SPECIALTY_LABEL, type EOC, type Patient } from './data';
 import { IconArrow, IconCheck, IconChevron, IconClose, IconSend } from './icons';
 import { draftEpisode, draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsEpisode, wantsTouchpoint, type Draft } from './minion';
-import type { RecordRef } from './records';
+import { totals, type RecordRef } from './records';
 import { MinionOrb } from './MinionOrb';
 import { planEdit, recordSuggestions, recordTitle, type Proposal, type RecordContext } from './recordEdits';
 
@@ -27,6 +27,11 @@ function recordAnswer(r: CaraRecord) {
     const tp = eoc?.touchpoints.find((t) => t.id === record.tpId);
     const state = tp?.status === 'review' ? 'needs your review' : tp?.status === 'scheduled' ? `is scheduled for ${tp.when}` : 'is done';
     return `${title} ${state}.${todo.length ? ` Open follow-ups: ${todo.join('; ')}.` : ' No open follow-ups.'}`;
+  }
+  if (r.only?.includes('billing') && doc.sections.billing) {
+    const t = totals(doc.sections.billing.items);
+    const late = doc.sections.billing.items.filter((i) => i.tag === 'Overdue').map((i) => i.title);
+    return `${money(t.billed)} billed, ${money(t.outstanding)} outstanding.${late.length ? ` Overdue: ${late.join('; ')}.` : ''}`;
   }
   if (record.kind === 'eoc') return `${title}: ${todo.length ? `${todo.length} open in the care plan: ${todo.join('; ')}.` : 'nothing open in the care plan.'}`;
   return minionAnswer(patient);
@@ -70,6 +75,10 @@ export interface CaraCanvas {
 /** The record open in its layer, which Cara can change for you. */
 export interface CaraRecord {
   key: string;
+  /** What she's on, when it's part of a record ("Charlotte’s contact"). */
+  title?: string;
+  /** The cards on show, when only some are (the drawer). */
+  only?: string[];
   ctx: RecordContext;
   readOnly: boolean;
   /** Glow on the card Cara is working on, or none. */
@@ -128,8 +137,8 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
   const first = patient?.name.split(' ')[0];
   const onRecord = (r: CaraRecord) =>
     r.readOnly
-      ? `I’m looking at ${recordTitle(r.ctx)} with you. It’s shared with you, so I can read it but not change it.`
-      : `I’m on ${recordTitle(r.ctx)} with you. Ask me to add, change, tick off or delete anything here. I’ll show you the change before I make it.`;
+      ? `I’m looking at ${r.title ?? recordTitle(r.ctx)} with you. It’s shared with you, so I can read it but not change it.`
+      : `I’m on ${r.title ?? recordTitle(r.ctx)} with you. Ask me to add, change, tick off or delete anything here. I’ll show you the change before I make it.`;
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 0,
@@ -524,7 +533,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       </ol>
       {showChips && (
         <div className="pt-cara-chips" role="group" aria-label="Try asking">
-          {(record ? (record.readOnly ? ['What needs me here?'] : recordSuggestions(record.ctx)) : suggestions(patient)).filter((s) => !asked.includes(s)).map((s) => (
+          {(record ? (record.readOnly ? ['What needs me here?'] : recordSuggestions(record.ctx, record.only)) : suggestions(patient)).filter((s) => !asked.includes(s)).map((s) => (
             <button key={s} type="button" className="pt-cara-chip" onClick={() => send(s)}>
               {s}
             </button>

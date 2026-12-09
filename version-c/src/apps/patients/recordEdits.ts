@@ -201,7 +201,7 @@ export function planEdit(text: string, ctx: RecordContext): Proposal | { error: 
     if (field && /\b(change|update|set|edit|new|moved|is now)\b/.test(t)) {
       const v = valueAfter(text, /\b(phone|mobile|number|e-?mail|gp|doctor|language|address)\b/i).replace(/\.$/, '');
       if (!v) return { error: `What’s the new ${FIELD_LABEL[field].toLowerCase()}?` };
-      return { edit: { op: 'contact', field, value: v }, section: 'contact', label: `Change ${FIELD_LABEL[field].toLowerCase()}`, before: (patient.profile as Profile)[field] || 'Not added', after: v };
+      return { edit: { op: 'contact', field, value: v }, section: field === 'address' && doc.sections.addresses ? 'addresses' : 'contact', label: `Change ${FIELD_LABEL[field].toLowerCase()}`, before: (patient.profile as Profile)[field] || 'Not added', after: v };
     }
   }
 
@@ -236,8 +236,12 @@ export function planEdit(text: string, ctx: RecordContext): Proposal | { error: 
       if (!v) return { error: `What should I add to ${doc.sections[target.id].title}?` };
       const sec = doc.sections[target.id];
       const checklist = sec.kind === 'checklist';
-      const item: ListItem = { id: newId(), title: v, detail: 'Added by Cara, Care Minion', date: 'Today', ...(checklist ? { done: false } : { tag: 'New', tone: 'blue' as Tone }) };
-      return { edit: { op: 'add', section: target.id, item }, section: target.id, label: `Add to ${sec.title}`, after: v };
+      // A contact, cover or address: "Tom Mitchell, son, 0412 333 444" → a name and its details.
+      const parts = ['contacts', 'covers', 'addresses', 'scripts', 'meds'].includes(target.id) ? v.split(/\s*,\s*/) : [v];
+      const title = parts[0];
+      const detail = parts.length > 1 ? parts.slice(1).join(' · ') : 'Added by Cara, Care Minion';
+      const item: ListItem = { id: newId(), title, detail, date: 'Today', ...(checklist ? { done: false } : { tag: 'New', tone: 'blue' as Tone }) };
+      return { edit: { op: 'add', section: target.id, item }, section: target.id, label: `Add to ${sec.title}`, after: parts.join(' · ') };
     }
   }
 
@@ -296,7 +300,14 @@ export function applyEdit(p: Proposal, ctx: Pick<RecordContext, 'patient' | 'rec
     case 'sticky':
       return { doc: (d) => touch({ ...d, sticky: e.value }, p.section, ['Edited sticky note', `${e.value || 'Removed'} · ${BY}`]) };
     case 'contact':
-      return { patient: (pt) => ({ profile: { ...pt.profile, [e.field]: e.value } }), doc: (d) => touch(d, 'contact', ['Edited contact details', `${p.label.replace(/^Change /, '')}: ${e.value} · ${BY}`]) };
+      return {
+        patient: (pt) => ({ profile: { ...pt.profile, [e.field]: e.value } }),
+        doc: (d) =>
+          touch(
+            e.field === 'address' && d.sections.addresses
+              ? { ...d, sections: { ...d.sections, addresses: { ...d.sections.addresses, items: d.sections.addresses.items.map((i) => (i.title === 'Home' ? { ...i, detail: e.value } : i)) } } }
+              : d,
+            p.section, ['Edited contact details', `${p.label.replace(/^Change /, '')}: ${e.value} · ${BY}`]) };
     case 'addTp':
       return { eoc: { touchpoints: [...(eoc?.touchpoints ?? []), e.tp] }, doc: (d) => touch(d, 'touchpoints', ['Added touchpoint', `${e.tp.title} · ${BY}`]) };
     case 'deleteTp':
@@ -305,12 +316,27 @@ export function applyEdit(p: Proposal, ctx: Pick<RecordContext, 'patient' | 'rec
 }
 
 /** Things to try on this record. */
-export function recordSuggestions(ctx: RecordContext): string[] {
+export function recordSuggestions(ctx: RecordContext, only?: string[]): string[] {
   const { patient, record, doc } = ctx;
   const first = patient.name.split(' ')[0];
   const eoc = record.kind === 'patient' ? null : patient.eocs.find((e) => e.id === record.eocId) ?? null;
   const tp = record.kind === 'tp' ? eoc?.touchpoints.find((x) => x.id === record.tpId) ?? null : null;
   const out: string[] = [];
+  if (only && record.kind === 'patient') {
+    const has = (id: string) => only.includes(id);
+    if (has('contact')) out.push('Change phone to 0412 000 111', `Change email to ${first.toLowerCase()}@example.com`, 'Change GP to Dr Amy Chen');
+    if (has('notes')) {
+      out.push(`Add a note: ${first} prefers morning calls`);
+      const note = doc.sections.notes?.items[0];
+      if (note) out.push(`Delete the note ${note.title.toLowerCase()}`);
+    }
+    if (has('covers')) out.push('Add a cover: Bupa Silver, No. 4410 2291');
+    if (has('contacts')) out.push('Add a contact: Tom Mitchell, son, 0412 333 444', 'Change address to 4 Ocean St, Bondi NSW 2026');
+    if (has('scripts') && ctx.prescribe) out.push('Add a script: Paracetamol 1 g, as needed');
+    if (has('billing')) out.push('What’s outstanding?');
+    out.push('What needs me here?');
+    return [...new Set(out)].slice(0, 4);
+  }
   const open = (id: string) => doc.sections[id]?.items.find((i) => !i.done);
   if (tp) {
     if (tp.status !== 'done') out.push('Mark this as done');
