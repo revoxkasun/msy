@@ -7,7 +7,7 @@ const SLOW = { timeout: 3000 };
 function setup() {
   const onClose = vi.fn();
   const user = userEvent.setup();
-  render(<PatientsApp dragHandlers={{}} onClose={onClose} initialView="map" />);
+  render(<PatientsApp dragHandlers={{}} onClose={onClose} />);
   return { user, onClose };
 }
 
@@ -882,10 +882,10 @@ describe('Patients app', () => {
   it('the green light enters and exits full screen', async () => {
     const onMaximize = vi.fn();
     const user = userEvent.setup();
-    const { rerender } = render(<PatientsApp dragHandlers={{}} onClose={() => {}} onMaximize={onMaximize} initialView="map" />);
+    const { rerender } = render(<PatientsApp dragHandlers={{}} onClose={() => {}} onMaximize={onMaximize} />);
     await user.click(screen.getByRole('button', { name: 'Enter full screen' }));
     expect(onMaximize).toHaveBeenCalledTimes(1);
-    rerender(<PatientsApp dragHandlers={{}} onClose={() => {}} maximized onMaximize={onMaximize} initialView="map" />);
+    rerender(<PatientsApp dragHandlers={{}} onClose={() => {}} maximized onMaximize={onMaximize} />);
     expect(screen.getByRole('button', { name: 'Exit full screen' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
