@@ -358,7 +358,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const clip = <T,>(id: string, list: T[], limit = PREVIEW): T[] => (!isPatient || onDrawer || expanded.has(id) ? list : list.slice(0, limit));
   const more = (id: string, total: number, noun: string, limit = PREVIEW) =>
-    isPatient && total > limit ? (
+    isPatient && !onDrawer && total > limit ? (
       <button
         type="button"
         className="pt-more"

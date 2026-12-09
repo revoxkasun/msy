@@ -51,6 +51,9 @@ describe('Patients app', () => {
     expect(within(drawer).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Summary & billing']);
     expect(within(drawer).getByText('$1,660')).toBeInTheDocument();
     expect(within(drawer).getByText('Echocardiogram')).toBeInTheDocument();
+    // The drawer has room for every invoice: nothing hides behind "Show more".
+    expect(within(drawer).getByText('Knee physio, 6 sessions')).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: /^Show \d+ more/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
     expect(nav()).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Charlotte Mitchell canvas' })).toBeInTheDocument();
