@@ -729,7 +729,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                   key={drawer}
                   role="complementary"
                   aria-label={`${DRAWERS[drawer].title} drawer`}
-                  style={minionOpen && panelCover ? { right: panelCover + 12 } : undefined}
+                  style={minionOpen && panelCover ? { right: panelCover } : undefined}
                 >
                   <RecordView
                     variant="drawer"
