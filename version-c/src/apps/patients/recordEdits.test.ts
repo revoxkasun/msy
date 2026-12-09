@@ -53,3 +53,17 @@ describe('Cara on contact details', () => {
     expect(fx.patient!(p).profile!.reminders).toBe(false);
   });
 });
+
+describe('Cara on the patient: mobile, age and episodes', () => {
+  it('changes the mobile, age and date of birth, and deletes an episode', () => {
+    expect(plan('Update mobile number to 0499-123-456', meCtx)).toMatchObject({ edit: { op: 'contact', field: 'phone', value: '0499 123 456' }, label: 'Change mobile' });
+    expect(planEdit('Change mobile to 123', meCtx)).toEqual({ error: expect.stringMatching(/too short/) });
+    const age = plan('Change age to 55', meCtx);
+    expect(age.edit).toMatchObject({ op: 'age', age: 55 });
+    expect(applyEdit(age, meCtx).patient!(p)).toMatchObject({ age: 55 });
+    expect(plan('Change date of birth to 3 Apr 1970', meCtx).edit).toMatchObject({ op: 'age', dob: '3 Apr 1970' });
+    expect(plan('Delete the hypertension episode', meCtx)).toMatchObject({ edit: { op: 'deleteEoc' }, before: 'Hypertension', danger: true });
+    expect(plan('Delete this episode', eocCtx)).toMatchObject({ edit: { op: 'deleteEoc', eocId: diabetes.id } });
+    expect(applyEdit(plan('Delete this episode', eocCtx), eocCtx)).toMatchObject({ close: true });
+  });
+});

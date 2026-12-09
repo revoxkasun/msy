@@ -306,7 +306,8 @@ export const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeri
 
 /** Edits to a section: stamp it and add a line to the activity log. */
 export function touch(d: RecordDoc, id: string, log?: [string, string]): RecordDoc {
-  const sections = { ...d.sections, [id]: { ...d.sections[id], updatedAt: Date.now() } };
+  // A card the record doesn't have: only the log changes.
+  const sections = d.sections[id] ? { ...d.sections, [id]: { ...d.sections[id], updatedAt: Date.now() } } : { ...d.sections };
   if (log && sections.log) {
     sections.log = { ...sections.log, updatedAt: Date.now(), items: [{ id: newId(), title: log[0], detail: log[1], date: 'Just now' }, ...sections.log.items] };
   }

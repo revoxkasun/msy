@@ -5,7 +5,7 @@ import { IconArrow, IconCheck, IconChevron, IconClose, IconSend } from './icons'
 import { draftEpisode, draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsEpisode, wantsTouchpoint, type Draft } from './minion';
 import { totals, type RecordRef } from './records';
 import { MinionOrb } from './MinionOrb';
-import { planEdit, recordSuggestions, recordTitle, type Proposal, type RecordContext } from './recordEdits';
+import { planEdit, planPatient, recordSuggestions, recordTitle, type Proposal, type RecordContext } from './recordEdits';
 
 /** A canned answer from what is on the canvas. */
 function minionAnswer(p: Patient) {
@@ -110,6 +110,8 @@ interface Props {
   onCover: (px: number) => void;
   /** An episode, touchpoint or the person's record, open in its layer. */
   record?: CaraRecord | null;
+  /** On the canvas: the person's record, for changes to the patient (mobile, age, deleting an episode). */
+  person?: CaraRecord | null;
 }
 
 /**
@@ -121,7 +123,7 @@ interface Props {
  * the episode it belongs to, and drafts the touchpoint there as a glowing
  * card. Add it from the chat, or cancel.
  */
-export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover, record = null }: Props) {
+export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover, record = null, person = null }: Props) {
   const [left, setLeft] = useState<number | null>(null);
   useLayoutEffect(() => {
     const r = shell.current?.getBoundingClientRect();
@@ -162,6 +164,8 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
   canvasRef.current = canvas;
   const recordRef = useRef(record);
   recordRef.current = record;
+  const personRef = useRef(person);
+  personRef.current = person;
 
   // Leaving mid-flow: stop, and take the glow and the draft off the canvas.
   useEffect(
@@ -283,8 +287,8 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
   };
 
   // On a record: read it, find the card, draft the change. Nothing changes until it's applied.
-  const changeFlow = (r: CaraRecord, text: string) => {
-    const plan = planEdit(text, r.ctx);
+  const changeFlow = (r: CaraRecord, text: string, planned?: ReturnType<typeof planEdit>, onCanvasToo = false) => {
+    const plan = planned !== undefined ? planned : planEdit(text, r.ctx);
     const title = recordTitle(r.ctx);
     if (!plan) {
       return at(400, () => say(recordAnswer(r), true));
@@ -297,26 +301,29 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     const step = (s: string) => patch(scan, (m) => (m.kind === 'scan' ? ({ ...m, steps: [...m.steps.map((x) => ({ ...x, done: true })), { text: s, done: false }] } as Message) : m));
     at(0, () => step(`Reading ${title}`));
     at(SCAN_MS * 0.8, () => {
-      recordRef.current?.focus(plan.section);
+      if (onCanvasToo) canvasRef.current.scan(plan.glow ?? 'summary');
+      else recordRef.current?.focus(plan.section);
       step(sec ? `Found the ${sec.title} card` : 'Found it');
     });
     at(SCAN_MS * 1.6, () => step(`Drafting: ${plan.label.toLowerCase()}`));
     at(SCAN_MS * 1.6 + DRAFT_MS * 0.6, () => {
       patch(scan, (m) => (m.kind === 'scan' ? { ...m, finished: true, summary: `Read ${title} · ${plan.label.toLowerCase()}`, steps: m.steps.map((x) => ({ ...x, done: true })) } : m));
-      push({ from: 'minion', kind: 'change', proposal: plan, where: sec?.title ?? title, key: r.key, state: 'pending' });
+      push({ from: 'minion', kind: 'change', proposal: plan, where: onCanvasToo ? (plan.edit.op === 'deleteEoc' ? 'Episodes' : first ?? title) : sec?.title ?? title, key: r.key, state: 'pending' });
       setBusy(false);
     });
   };
 
   const applyChange = (m: Extract<Message, { kind: 'change' }>) => {
-    const r = recordRef.current;
-    if (!r || r.key !== m.key) return;
+    const r = [recordRef.current, personRef.current].find((x) => x?.key === m.key);
+    if (!r) return;
     r.apply(m.proposal);
     r.focus(null);
+    canvasRef.current.scan(null);
     patch(m.id, (x) => ({ ...x, state: 'applied' }) as Message);
   };
   const cancelChange = (m: Extract<Message, { kind: 'change' }>) => {
     recordRef.current?.focus(null);
+    canvasRef.current.scan(null);
     patch(m.id, (x) => ({ ...x, state: 'cancelled' }) as Message);
     say('Okay, I left it as it was.');
   };
@@ -354,6 +361,11 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     push({ from: 'me', kind: 'me', text });
     if (!patient) return at(300, () => say('Open a patient and I’ll look at it for you.'));
     if (record) return changeFlow(record, text);
+    // On the canvas: the patient's mobile, age, or deleting an episode.
+    if (person) {
+      const plan = planPatient(text, person.ctx);
+      if (plan) return changeFlow(person, text, plan, true);
+    }
     if (wantsEpisode(text)) {
       if (readOnly) return at(300, () => say(`${patient.name} is shared with you, so I can’t open an episode. Ask the owner.`));
       return episodeFlow(patient, text);

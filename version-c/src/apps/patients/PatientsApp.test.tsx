@@ -102,7 +102,7 @@ describe('Patients app', () => {
     const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
     expect(chat.getByText(/I’m on Charlotte’s details & contact with you/)).toBeInTheDocument();
     await user.click(within(chat.getByRole('group', { name: 'Try asking' })).getByRole('button', { name: 'Change phone to 0412 000 111' }));
-    let card = await chat.findByRole('listitem', { name: 'Proposed change: Change phone' }, { timeout: 5000 });
+    let card = await chat.findByRole('listitem', { name: 'Proposed change: Change mobile' }, { timeout: 5000 });
     expect(screen.getByRole('region', { name: 'Contact' })).toHaveClass('is-cara');
     await user.click(within(card).getByRole('button', { name: 'Apply' }));
     expect(within(screen.getByRole('region', { name: 'Contact' })).getByText('0412 000 111')).toBeInTheDocument();
@@ -777,6 +777,55 @@ describe('Patients app', () => {
     await user.type(chat2.getByRole('textbox', { name: 'Message Cara' }), 'Add a note: walked to the door{Enter}');
     expect(await chat2.findByText(/so I can’t change it/)).toBeInTheDocument();
   }, 15000);
+
+  it('on the canvas, Cara changes the mobile number and age, and deletes an episode when you confirm', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /Cara, Care Minion/ }));
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    const ask = async (text: string, label: string) => {
+      const before = chat.queryAllByRole('listitem', { name: `Proposed change: ${label}` }).length;
+      await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), `${text}{Enter}`);
+      // The newest card: an earlier one for the same change may still be in the chat.
+      await waitFor(() => expect(chat.getAllByRole('listitem', { name: `Proposed change: ${label}` }).length).toBe(before + 1), { timeout: 5000 });
+      return chat.getAllByRole('listitem', { name: `Proposed change: ${label}` })[before];
+    };
+    const card = () => within(screen.getByRole('article', { name: 'Charlotte Mitchell, patient' }));
+
+    // Mobile: the summary glows while she drafts.
+    let change = await ask('Change Charlotte’s mobile to 0499 123 456', 'Change mobile');
+    expect(screen.getByRole('region', { name: 'Person summary' })).toHaveClass('is-scanning');
+    expect(within(change).getByText('0412 555 019')).toBeInTheDocument();
+    await user.click(within(change).getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('button', { name: /^Contact: 0499 123 456/ })).toBeInTheDocument();
+
+    // Age: the year of birth follows.
+    change = await ask('Change her age to 55', 'Change age');
+    expect(within(change).getByText(/55 years · born 12 Mar 1971/)).toBeInTheDocument();
+    await user.click(within(change).getByRole('button', { name: 'Apply' }));
+    expect(card().getByText('55 years · Female')).toBeInTheDocument();
+
+    // Deleting an episode asks with a red button; Cancel keeps it.
+    change = await ask('Delete the hypertension episode', 'Delete episode of care');
+    expect(eoc(/^Hypertension/)).toHaveClass('is-scanning');
+    await user.click(within(change).getByRole('button', { name: 'Cancel' }));
+    expect(eoc(/^Hypertension/)).toBeInTheDocument();
+    change = await ask('Delete the hypertension episode', 'Delete episode of care');
+    await user.click(within(change).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('button', { name: /^Hypertension/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Hypertension deleted');
+  }, 20000);
+
+  it('on an open episode, “delete this episode” deletes it and closes its layer', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), 'Delete this episode{Enter}');
+    const change = await chat.findByRole('listitem', { name: 'Proposed change: Delete episode of care' }, { timeout: 5000 });
+    expect(within(change).getByText('Type 2 diabetes')).toBeInTheDocument();
+    await user.click(within(change).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Type 2 diabetes/ })).not.toBeInTheDocument();
+  }, 10000);
 
   it('Cara can be stopped mid-flow, and nothing is added', async () => {
     const { user } = setup();

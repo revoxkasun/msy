@@ -531,23 +531,24 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   }, [layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Cara on the open record: she reads it and proposes changes; applied, they land here. */
-  const caraRecord: CaraRecord | null = (() => {
+  const profileDoc = patient ? docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient) : undefined;
+  const caraFor = (where: 'record' | 'canvas'): CaraRecord | null => {
     if (!patient) return null;
-    const layer = layerOpen && inlineDoc && inlineRef;
-    const ref: RecordRef | null = layer ? inlineRef : drawer && drawerDoc ? { kind: 'patient' } : null;
-    const doc = layer ? inlineDoc : drawer ? drawerDoc : undefined;
+    const layer = where === 'record' && layerOpen && inlineDoc && inlineRef;
+    const ref: RecordRef | null = layer ? inlineRef : where === 'canvas' || (drawer && drawerDoc) ? { kind: 'patient' } : null;
+    const doc = layer ? inlineDoc : where === 'canvas' ? profileDoc : drawer ? drawerDoc : undefined;
     if (!ref || !doc) return null;
     return {
       // One key for the drawer, whichever card it shows: Cara keeps working when it turns.
-      key: layer ? doc.key : `${doc.key}#drawer`,
-      title: layer ? undefined : `${patient.name.split(' ')[0]}’s ${DRAWERS[drawer!].title.toLowerCase()}`,
-      only: layer ? undefined : DRAWERS[drawer!].ids,
+      key: layer ? doc.key : where === 'canvas' ? `${doc.key}#canvas` : `${doc.key}#drawer`,
+      title: layer || where === 'canvas' ? undefined : `${patient.name.split(' ')[0]}’s ${DRAWERS[drawer!].title.toLowerCase()}`,
+      only: layer || where === 'canvas' ? undefined : DRAWERS[drawer!].ids,
       ctx: { patient, record: ref, doc: forAccess(doc, access), prescribe: access.prescribe },
       readOnly: !owned,
       focus: (id) => {
         setCaraFocus(id);
         // Cara works on a card the drawer doesn't show: the drawer turns to it.
-        if (id && !layer && !DRAWERS[drawer!].ids.includes(id)) {
+        if (id && !layer && where !== 'canvas' && !DRAWERS[drawer!].ids.includes(id)) {
           const next = drawerFor(id);
           if (next) setDrawer(next);
         }
@@ -561,13 +562,15 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
           if (fx.eoc) updateEoc(patient.id, ref.eocId, fx.eoc);
           if (fx.tp && ref.kind === 'tp') updateTp(patient.id, ref.eocId, ref.tpId, fx.tp);
         }
-        if (fx.close) {
-          setInline(null);
-          showToast(`${prop.before} deleted`);
-        } else setCaraChanged((c) => ({ id: prop.section, n: (c?.n ?? 0) + 1 }));
+        if (fx.close) setInline(null);
+        if (prop.edit.op === 'deleteEoc' || prop.edit.op === 'deleteTp') showToast(`${prop.before} deleted`);
+        else if (where === 'canvas') showToast(`${prop.label} · ${prop.after}`);
+        if (!fx.close) setCaraChanged((c) => ({ id: prop.section, n: (c?.n ?? 0) + 1 }));
       },
     };
-  })();
+  };
+  const caraRecord = caraFor('record');
+  const caraPerson = caraRecord ? null : caraFor('canvas');
 
   const cardRefreshing = patient ? !!refreshing[patient.id] : false;
 
@@ -834,6 +837,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
           onCover={setPanelCover}
           onClose={() => setMinionOpen(false)}
           record={caraRecord}
+          person={caraPerson}
         />
       )}
     </div>
