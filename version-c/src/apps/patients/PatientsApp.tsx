@@ -10,6 +10,8 @@ import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
+import { ViewSettings } from './ViewSettings';
+import { loadPrefs, savePrefs, type ViewPrefs } from './viewPrefs';
 import { MinionPanel, type CaraCanvas, type CaraRecord } from './Minion';
 import { applyEdit } from './recordEdits';
 import type { Draft } from './minion';
@@ -226,6 +228,14 @@ const drawerFor = (section: string) => Object.keys(DRAWERS).find((k) => DRAWERS[
 
 export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize, role }: Props) {
   const access = useMemo(() => accessFor(role), [role]);
+  // Personalised view: what this person chooses to see on the canvas, kept per role.
+  const [prefs, setPrefs] = useState<ViewPrefs>(() => loadPrefs(access.role));
+  useEffect(() => setPrefs(loadPrefs(access.role)), [access.role]);
+  const changePrefs = (p: ViewPrefs) => {
+    setPrefs(p);
+    savePrefs(access.role, p);
+  };
+  const [viewOpen, setViewOpen] = useState(false);
   const now = useNow(15_000).getTime();
   const [patients, setPatients] = useState<Patient[]>(seedPatients);
   const [selectedId, setSelectedId] = useState<string | null>('amara');
@@ -543,6 +553,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   }, [layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Cara on the open record: she reads it and proposes changes; applied, they land here. */
+  const withGhost = (p: Patient) => (caraOpenFor(minionOpen) && caraGhostEoc ? { ...p, eocs: [caraGhostEoc, ...p.eocs] } : p);
   const profileDoc = patient ? docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient) : undefined;
   const caraFor = (where: 'record' | 'canvas'): CaraRecord | null => {
     if (!patient) return null;
@@ -708,6 +719,14 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                   </div>
                 </div>
                 <div className="pt-header__actions">
+                  <ViewSettings
+                    prefs={prefs}
+                    onChange={changePrefs}
+                    lines={Object.keys(forAccess(profileDoc ?? patientDoc(patient), access).sections)}
+                    closed={access.episodes ? patient.eocs.filter((e) => e.status === 'closed').length : 0}
+                    open={viewOpen}
+                    onOpenChange={setViewOpen}
+                  />
                   <MenuButton label="Export" items={exportItems} align="right" className="pt-round-btn">
                     <IconExport size={18} />
                   </MenuButton>
@@ -716,7 +735,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
             </header>
 
               <PatientCanvas
-                patient={!access.episodes ? { ...patient, eocs: [] } : caraOpenFor(minionOpen) && caraGhostEoc ? { ...patient, eocs: [caraGhostEoc, ...patient.eocs] } : patient}
+                patient={!access.episodes ? { ...patient, eocs: [] } : withGhost(patient)}
                 ghostEocId={caraOpenFor(minionOpen) ? caraGhostEoc?.id ?? null : null}
                 access={access}
                 profile={forAccess(docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient), access)}
@@ -734,6 +753,9 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                 generating={caraOpenFor(minionOpen) && caraWorking}
                 rightInset={caraOpenFor(minionOpen) ? panelCover : 0}
                 onAdd={owned ? addFromCanvas : undefined}
+                hiddenLines={prefs.hidden}
+                hideClosed={prefs.hideClosed}
+                onCustomise={() => setViewOpen(true)}
               />
               {drawer && drawerDoc && (
                 <aside

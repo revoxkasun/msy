@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { money, needsYou, patientNeedsYou, PEOPLE, SPECIALTY_LABEL, touchpointCount, type EOC, type Patient, type Person, type Specialty, type Touchpoint, type TouchpointKind } from './data';
 import { totals, type RecordDoc } from './records';
 import { EVERY_EOC, type Draft } from './minion';
@@ -478,7 +478,7 @@ function summaryRows(patient: Patient, doc: RecordDoc): SummaryRow[] {
   return rows.filter((r) => doc.sections[r.focus]);
 }
 
-function SummaryNode({ patient, rows, y, h, scanning, open, onOpen }: { patient: Patient; rows: SummaryRow[]; y: number; h: number; scanning: boolean; open?: boolean; onOpen: (focus?: string) => void }) {
+function SummaryNode({ patient, rows, y, h, scanning, open, onOpen, hidden = 0, onCustomise }: { patient: Patient; rows: SummaryRow[]; y: number; h: number; scanning: boolean; open?: boolean; onOpen: (focus?: string) => void; hidden?: number; onCustomise?: () => void }) {
   return (
     <section className={`pt-node pt-node--summary${scanning ? ' is-scanning' : ''}${open ? ' is-open' : ''}`} style={{ left: SUMMARY.x, top: y, width: SUMMARY.w, height: h }} aria-label="Person summary">
       <header className="pt-summary__head">
@@ -511,6 +511,11 @@ function SummaryNode({ patient, rows, y, h, scanning, open, onOpen }: { patient:
           </li>
         ))}
       </ul>
+      {hidden > 0 && onCustomise && (
+        <button type="button" className="pt-summary__hidden" onClick={onCustomise}>
+          {hidden} line{hidden === 1 ? '' : 's'} hidden · Customise
+        </button>
+      )}
     </section>
   );
 }
@@ -660,6 +665,12 @@ interface CanvasProps {
   onAdd?: (what: CanvasAdd) => void;
   /** What the viewer's role sees and can add. */
   access?: Access;
+  /** Person-summary lines this person chose to hide. */
+  hiddenLines?: string[];
+  /** Opens Customise view, from the summary's "hidden" note. */
+  onCustomise?: () => void;
+  /** Leave closed episodes off (the open one stays). */
+  hideClosed?: boolean;
 }
 
 /**
@@ -667,7 +678,12 @@ interface CanvasProps {
  * Episode of Care, and the chosen episode's touchpoints. Drag the empty space
  * to pan; scroll to pan, ⌘/Ctrl + scroll or the controls to zoom.
  */
-export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, ghostEocId = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd, access = FULL_ACCESS }: CanvasProps) {
+export function PatientCanvas({ patient: full, profile, selectedId, onSelect, onOpen, onOpenProfile, busy, scanId = null, ghost = null, ghostEocId = null, glowId = null, generating = false, rightInset = 0, detail = null, onCloseDetail, onAdd, access = FULL_ACCESS, hiddenLines = [], onCustomise, hideClosed = false }: CanvasProps) {
+  // Closed episodes can be left off the canvas; the patient card still counts them all.
+  const patient = useMemo(
+    () => (hideClosed ? { ...full, eocs: full.eocs.filter((e) => e.status !== 'closed' || e.id === selectedId) } : full),
+    [full, hideClosed, selectedId],
+  );
   const [addAt, setAddAt] = useState<{ x: number; y: number } | null>(null);
   const closeAdd = useCallback(() => setAddAt(null), []);
   // Another patient: the menu goes.
@@ -680,8 +696,11 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
   const pan = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
 
   const selected = patient.eocs.find((e) => e.id === selectedId) ?? null;
-  const rows = summaryRows(patient, profile);
-  const L = layout(patient, selected, ghost, summaryHeight(rows.length), access.clinical ? PATIENT.h : PATIENT_PLAIN_H);
+  const allRows = summaryRows(patient, profile);
+  const rows = allRows.filter((r) => !hiddenLines.includes(r.focus));
+  const hiddenRows = allRows.length - rows.length;
+  // A hidden line gives back its room; the note about it takes a little.
+  const L = layout(patient, selected, ghost, summaryHeight(rows.length) + (hiddenRows ? 26 : 0), access.clinical ? PATIENT.h : PATIENT_PLAIN_H);
   // The open detail frame: level with the card it belongs to, to the right of that card's column.
   const at = detail?.at ?? null;
   const detailTp = at?.kind === 'tp' ? L.touchpoints.find((t) => t.tp.id === at.id) ?? null : null;
@@ -915,8 +934,8 @@ export function PatientCanvas({ patient, profile, selectedId, onSelect, onOpen, 
           <MinionOrb key={d} size={14} busy className="pt-cara-orb" style={{ offsetPath: `path('${d}')` }} />
         ))}
 
-        <PatientNode patient={patient} y={L.patientY} h={L.patientH} access={access} outstanding={totals(profile.sections.billing?.items ?? []).outstanding} />
-        <SummaryNode patient={patient} rows={rows} y={L.summaryY} h={L.summaryH} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} />
+        <PatientNode patient={full} y={L.patientY} h={L.patientH} access={access} outstanding={totals(profile.sections.billing?.items ?? []).outstanding} />
+        <SummaryNode patient={patient} rows={rows} y={L.summaryY} h={L.summaryH} scanning={scanId === 'summary'} open={at?.kind === 'summary'} onOpen={onOpenProfile} hidden={hiddenRows} onCustomise={onCustomise} />
 
         {L.eocs.map(({ eoc, x, y }) => (
           <EOCNode key={eoc.id} eoc={eoc} x={x} y={y} selected={eoc === selected} glow={glowId === eoc.id} open={detailEoc?.eoc === eoc} scanning={scanId === eoc.id || scanId === EVERY_EOC} ghost={eoc.id === ghostEocId} onSelect={() => onSelect(eoc === selected ? null : eoc.id)} onOpen={() => onOpen(eoc.id)} />
