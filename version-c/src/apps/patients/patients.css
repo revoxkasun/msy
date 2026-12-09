@@ -3918,3 +3918,82 @@ button.pt-crumb:hover {
     animation: none;
   }
 }
+
+/* ---------------- Cara on an open record ---------------- */
+
+.pt-layer__cara {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.pt-layer__cara:hover {
+  background: rgba(138, 90, 253, 0.1);
+}
+
+.pt-layer__cara.is-open {
+  background: rgba(138, 90, 253, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(138, 90, 253, 0.3);
+}
+
+/* The card Cara is working on: a turning purple edge, like her drafts. */
+.pt-sec.is-cara {
+  position: relative;
+  box-shadow: 0 0 0 3px rgba(138, 90, 253, 0.16), 0 8px 24px rgba(138, 90, 253, 0.14);
+}
+
+.pt-sec.is-cara::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: var(--pt-cara);
+  animation: pt-turn 2.4s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.pt-cara-change__before {
+  font-size: 13px;
+  color: var(--pt-faint);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+
+.pt-cara-change .pt-cara-draft__title {
+  overflow-wrap: anywhere;
+}
+
+.pt-cara-change__arrow {
+  color: #8a5cf0;
+}
+
+.pt-cara-draft.is-applied {
+  box-shadow: var(--shadow-xs);
+}
+
+.pt-cara-draft.is-applied .pt-cara-draft__label {
+  color: var(--pt-good);
+}
+
+.pt-button--danger,
+.pt-button--danger:hover {
+  color: #fff;
+  background: var(--pt-bad);
+}
+
+.pt-button--danger:hover {
+  filter: brightness(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-sec.is-cara::after {
+    animation: none;
+  }
+}

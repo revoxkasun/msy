@@ -51,7 +51,7 @@ const SECTION_ICON: Record<string, (p: { size?: number }) => JSX.Element> = {
   actions: IconCheck,
   files: IconLink,
 };
-import { eocSubtitle, newId, today, totals, touchpointValues, updatedLabel, type ListItem, type RecordDoc, type RecordRef, type Section, type Tone } from './records';
+import { eocSubtitle, newId, today, totals, touch, touchpointValues, updatedLabel, type ListItem, type RecordDoc, type RecordRef, type Section, type Tone } from './records';
 
 interface Props {
   patient: Patient;
@@ -73,6 +73,12 @@ interface Props {
   onBack?: () => void;
   /** Layer variant: the window's traffic lights, at the left of its bar. */
   chrome?: ReactNode;
+  /** Layer variant: buttons before Done (Cara). */
+  actions?: ReactNode;
+  /** The card Cara is working on: it glows. */
+  caraFocus?: string | null;
+  /** A card Cara just changed: shown and flashed. `n` changes each time. */
+  changed?: { id: string; n: number } | null;
   /** Layer variant: drag the window by its bar. */
   barHandlers?: HTMLAttributes<HTMLElement>;
   /** Can add scripts and medications (doctors, not nurses or secretaries). */
@@ -95,15 +101,6 @@ function OpenArrow() {
   );
 }
 
-/** Edits to a section: stamp it and add a line to the activity log. */
-function touch(d: RecordDoc, id: string, log?: [string, string]): RecordDoc {
-  const sections = { ...d.sections, [id]: { ...d.sections[id], updatedAt: Date.now() } };
-  if (log && sections.log) {
-    sections.log = { ...sections.log, updatedAt: Date.now(), items: [{ id: newId(), title: log[0], detail: log[1], date: 'Just now' }, ...sections.log.items] };
-  }
-  return { ...d, sections };
-}
-
 /* ---------------- a section card ---------------- */
 
 interface CardProps {
@@ -121,20 +118,22 @@ interface CardProps {
   dropHint: 'before' | 'after' | null;
   /** Just opened from the canvas: draw the eye to it. */
   flash?: boolean;
+  /** Cara is working on this card. */
+  cara?: boolean;
   onDragOver: (e: React.DragEvent) => void;
   onDrop: (e: React.DragEvent) => void;
   children: ReactNode;
 }
 
-function SectionCard({ section, now, readOnly, action, editing, onEdit, dragProps, dropHint, flash, onDragOver, onDrop, children }: CardProps) {
+function SectionCard({ section, now, readOnly, action, editing, onEdit, dragProps, dropHint, flash, cara, onDragOver, onDrop, children }: CardProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (flash) ref.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [flash]);
+    if (flash || cara) ref.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [flash, cara]);
   return (
     <section
       ref={ref}
-      className={`pt-sec${dropHint ? ` is-drop-${dropHint}` : ''}${editing ? ' is-editing' : ''}${flash ? ' is-flash' : ''}`}
+      className={`pt-sec${dropHint ? ` is-drop-${dropHint}` : ''}${editing ? ' is-editing' : ''}${flash ? ' is-flash' : ''}${cara ? ' is-cara' : ''}`}
       aria-label={section.title}
       data-section={section.id}
       onDragOver={onDragOver}
@@ -267,7 +266,7 @@ function AddItemForm({ onAdd, onCancel, sectionTitle }: { onAdd: (title: string,
 
 /* ---------------- the page ---------------- */
 
-export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, chrome, barHandlers, prescribe = true }: Props) {
+export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, chrome, actions, caraFocus = null, changed = null, barHandlers, prescribe = true }: Props) {
   const onLayer = variant === 'layer';
   const onCanvas = variant === 'canvas' || onLayer;
   const isPatient = record.kind === 'patient';
@@ -296,6 +295,18 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   }, [focus, doc.key, add]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visible = new Set(doc.columns.flat());
+
+  // Cara works on a card, or just changed it: it comes back if hidden, and draws the eye.
+  const caraCard = caraFocus ?? changed?.id ?? null;
+  useEffect(() => {
+    if (caraCard && doc.sections[caraCard] && !doc.columns.flat().includes(caraCard)) onDoc((d) => ({ ...d, columns: d.columns.map((c, i) => (i === 0 ? [caraCard, ...c] : c)) }));
+  }, [caraCard]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!changed) return;
+    setFlash(changed.id);
+    const t = window.setTimeout(() => setFlash(null), 1600);
+    return () => window.clearTimeout(t);
+  }, [changed?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hide = (id: string) => {
     if (editing === id) setEditing(null);
@@ -937,6 +948,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
           </div>
           <div className="pt-layer__right">
             {tp && <span className="pt-record__where">in {eoc.title}</span>}
+            {actions}
             <button type="button" className="pt-button pt-button--small pt-button--primary pt-record__done" onClick={onBack}>
               Done
             </button>
@@ -1076,6 +1088,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                     }}
                     dropHint={drag && drag !== id ? h : null}
                     flash={flash === id}
+                    cara={caraFocus === id}
                     onDragOver={(e) => {
                       if (!drag) return;
                       e.preventDefault();

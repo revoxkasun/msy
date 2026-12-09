@@ -300,3 +300,12 @@ export function updatedLabel(at: number, now: number) {
 
 /** Today's date as the cards show it, e.g. "4 Dec". */
 export const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** Edits to a section: stamp it and add a line to the activity log. */
+export function touch(d: RecordDoc, id: string, log?: [string, string]): RecordDoc {
+  const sections = { ...d.sections, [id]: { ...d.sections[id], updatedAt: Date.now() } };
+  if (log && sections.log) {
+    sections.log = { ...sections.log, updatedAt: Date.now(), items: [{ id: newId(), title: log[0], detail: log[1], date: 'Just now' }, ...sections.log.items] };
+  }
+  return { ...d, sections };
+}

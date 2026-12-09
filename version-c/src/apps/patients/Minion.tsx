@@ -5,6 +5,7 @@ import { IconArrow, IconCheck, IconChevron, IconClose, IconSend } from './icons'
 import { draftEpisode, draftTouchpoint, eocNote, EVERY_EOC, pickEoc, suggestions, wantsEpisode, wantsTouchpoint, type Draft } from './minion';
 import type { RecordRef } from './records';
 import { MinionOrb } from './MinionOrb';
+import { planEdit, recordSuggestions, recordTitle, type Proposal, type RecordContext } from './recordEdits';
 
 /** A canned answer from what is on the canvas. */
 function minionAnswer(p: Patient) {
@@ -12,6 +13,23 @@ function minionAnswer(p: Patient) {
   const waiting = p.eocs.flatMap((e) => e.touchpoints.filter((t) => t.status === 'review').map((t) => `${t.title} (${e.title})`));
   if (!waiting.length) return `I checked ${first}’s episodes of care. Nothing needs you right now.`;
   return `I checked ${first}’s ${p.eocs.length} episodes of care. ${waiting.length === 1 ? 'One result needs' : `${waiting.length} results need`} you: ${waiting.join('; ')}.`;
+}
+
+/** A canned answer about the open record. */
+function recordAnswer(r: CaraRecord) {
+  const { patient, record, doc } = r.ctx;
+  const title = recordTitle(r.ctx);
+  const todo = Object.values(doc.sections)
+    .filter((s) => s.kind === 'checklist')
+    .flatMap((s) => s.items.filter((i) => !i.done).map((i) => i.title));
+  if (record.kind === 'tp') {
+    const eoc = patient.eocs.find((e) => e.id === record.eocId);
+    const tp = eoc?.touchpoints.find((t) => t.id === record.tpId);
+    const state = tp?.status === 'review' ? 'needs your review' : tp?.status === 'scheduled' ? `is scheduled for ${tp.when}` : 'is done';
+    return `${title} ${state}.${todo.length ? ` Open follow-ups: ${todo.join('; ')}.` : ' No open follow-ups.'}`;
+  }
+  if (record.kind === 'eoc') return `${title}: ${todo.length ? `${todo.length} open in the care plan: ${todo.join('; ')}.` : 'nothing open in the care plan.'}`;
+  return minionAnswer(patient);
 }
 
 interface Step {
@@ -24,7 +42,8 @@ type Message =
   | { id: number; from: 'minion'; kind: 'text'; text: string; done?: boolean }
   | { id: number; from: 'minion'; kind: 'scan'; steps: Step[]; finished: boolean; summary?: string; open?: boolean }
   | { id: number; from: 'minion'; kind: 'draft'; draft: Draft; eocTitle: string; state: 'pending' | 'added' | 'cancelled' }
-  | { id: number; from: 'minion'; kind: 'episode'; eoc: EOC; state: 'pending' | 'added' | 'cancelled' };
+  | { id: number; from: 'minion'; kind: 'episode'; eoc: EOC; state: 'pending' | 'added' | 'cancelled' }
+  | { id: number; from: 'minion'; kind: 'change'; proposal: Proposal; where: string; key: string; state: 'pending' | 'applied' | 'cancelled' };
 
 /** A message before it has an id. */
 type NewMessage = Message extends infer M ? (M extends Message ? Omit<M, 'id'> : never) : never;
@@ -48,6 +67,17 @@ export interface CaraCanvas {
   open: (r: RecordRef) => void;
 }
 
+/** The record open in its layer, which Cara can change for you. */
+export interface CaraRecord {
+  key: string;
+  ctx: RecordContext;
+  readOnly: boolean;
+  /** Glow on the card Cara is working on, or none. */
+  focus: (section: string | null) => void;
+  /** Make the change. */
+  apply: (p: Proposal) => void;
+}
+
 /** The chat panel's width, and its gap from the window. */
 export const PANEL_W = 340;
 const PANEL_GAP = 12;
@@ -69,6 +99,8 @@ interface Props {
   shell: React.RefObject<HTMLDivElement>;
   /** How much of the window the panel covers, when the screen has no room beside it. */
   onCover: (px: number) => void;
+  /** An episode, touchpoint or the person's record, open in its layer. */
+  record?: CaraRecord | null;
 }
 
 /**
@@ -80,7 +112,7 @@ interface Props {
  * the episode it belongs to, and drafts the touchpoint there as a glowing
  * card. Add it from the chat, or cancel.
  */
-export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover }: Props) {
+export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover, record = null }: Props) {
   const [left, setLeft] = useState<number | null>(null);
   useLayoutEffect(() => {
     const r = shell.current?.getBoundingClientRect();
@@ -94,12 +126,18 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
   const over = left !== null && left < (shell.current?.getBoundingClientRect().width ?? 0);
 
   const first = patient?.name.split(' ')[0];
+  const onRecord = (r: CaraRecord) =>
+    r.readOnly
+      ? `I’m looking at ${recordTitle(r.ctx)} with you. It’s shared with you, so I can read it but not change it.`
+      : `I’m on ${recordTitle(r.ctx)} with you. Ask me to add, change, tick off or delete anything here. I’ll show you the change before I make it.`;
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 0,
       from: 'minion',
       kind: 'text',
-      text: first
+      text: record
+        ? `Hi, I’m Cara. ${onRecord(record)}`
+        : first
         ? `Hi, I’m Cara. I can read ${first}’s episodes of care, open new ones and add touchpoints for you. Try one of these, or ask me in your own words.`
         : 'Hi, I’m Cara, the Care Minion. Open a patient and I’ll help with it.',
     },
@@ -113,6 +151,8 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
   const list = useRef<HTMLOListElement>(null);
   const canvasRef = useRef(canvas);
   canvasRef.current = canvas;
+  const recordRef = useRef(record);
+  recordRef.current = record;
 
   // Leaving mid-flow: stop, and take the glow and the draft off the canvas.
   useEffect(
@@ -122,9 +162,23 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       canvasRef.current.ghost(null);
       canvasRef.current.ghostEoc(null);
       canvasRef.current.working(false);
+      recordRef.current?.focus(null);
     },
     [],
   );
+
+  // Another record opens, or the layer closes: Cara says where she is, and drops any change she was proposing.
+  const shownKey = useRef(record?.key ?? null);
+  useEffect(() => {
+    const key = record?.key ?? null;
+    if (key === shownKey.current) return;
+    shownKey.current = key;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setBusy(false);
+    setMessages((ms) => ms.map((m) => (m.kind === 'change' && m.state === 'pending' ? { ...m, state: 'cancelled' } : m.kind === 'scan' && !m.finished ? { ...m, finished: true, summary: 'Stopped', steps: m.steps.filter((x) => x.done) } : m)));
+    if (record) say(onRecord(record));
+  }, [record?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = list.current;
@@ -219,6 +273,45 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     });
   };
 
+  // On a record: read it, find the card, draft the change. Nothing changes until it's applied.
+  const changeFlow = (r: CaraRecord, text: string) => {
+    const plan = planEdit(text, r.ctx);
+    const title = recordTitle(r.ctx);
+    if (!plan) {
+      return at(400, () => say(recordAnswer(r), true));
+    }
+    if ('error' in plan) return at(300, () => say(plan.error));
+    if (r.readOnly) return at(300, () => say(`${title} is shared with you, so I can’t change it. Ask the owner.`));
+    const sec = r.ctx.doc.sections[plan.section];
+    setBusy(true);
+    const scan = push({ from: 'minion', kind: 'scan', steps: [], finished: false });
+    const step = (s: string) => patch(scan, (m) => (m.kind === 'scan' ? ({ ...m, steps: [...m.steps.map((x) => ({ ...x, done: true })), { text: s, done: false }] } as Message) : m));
+    at(0, () => step(`Reading ${title}`));
+    at(SCAN_MS * 0.8, () => {
+      recordRef.current?.focus(plan.section);
+      step(sec ? `Found the ${sec.title} card` : 'Found it');
+    });
+    at(SCAN_MS * 1.6, () => step(`Drafting: ${plan.label.toLowerCase()}`));
+    at(SCAN_MS * 1.6 + DRAFT_MS * 0.6, () => {
+      patch(scan, (m) => (m.kind === 'scan' ? { ...m, finished: true, summary: `Read ${title} · ${plan.label.toLowerCase()}`, steps: m.steps.map((x) => ({ ...x, done: true })) } : m));
+      push({ from: 'minion', kind: 'change', proposal: plan, where: sec?.title ?? title, key: r.key, state: 'pending' });
+      setBusy(false);
+    });
+  };
+
+  const applyChange = (m: Extract<Message, { kind: 'change' }>) => {
+    const r = recordRef.current;
+    if (!r || r.key !== m.key) return;
+    r.apply(m.proposal);
+    r.focus(null);
+    patch(m.id, (x) => ({ ...x, state: 'applied' }) as Message);
+  };
+  const cancelChange = (m: Extract<Message, { kind: 'change' }>) => {
+    recordRef.current?.focus(null);
+    patch(m.id, (x) => ({ ...x, state: 'cancelled' }) as Message);
+    say('Okay, I left it as it was.');
+  };
+
   const confirmEpisode = (m: Extract<Message, { kind: 'episode' }>) => {
     canvasRef.current.ghostEoc(null);
     canvasRef.current.addEoc(m.eoc);
@@ -238,6 +331,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     canvasRef.current.ghost(null);
     canvasRef.current.ghostEoc(null);
     canvasRef.current.working(false);
+    recordRef.current?.focus(null);
     setBusy(false);
     setMessages((ms) => ms.map((m) => (m.kind === 'scan' && !m.finished ? { ...m, finished: true, summary: 'Stopped', steps: m.steps.filter((x) => x.done) } : m)));
     say('Stopped. I didn’t add anything.');
@@ -250,6 +344,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     setAsked((a) => [...a, text]);
     push({ from: 'me', kind: 'me', text });
     if (!patient) return at(300, () => say('Open a patient and I’ll look at it for you.'));
+    if (record) return changeFlow(record, text);
     if (wantsEpisode(text)) {
       if (readOnly) return at(300, () => say(`${patient.name} is shared with you, so I can’t open an episode. Ask the owner.`));
       return episodeFlow(patient, text);
@@ -272,7 +367,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
     say('Okay, I didn’t add it.');
   };
 
-  const pending = messages.some((m) => (m.kind === 'draft' || m.kind === 'episode') && m.state === 'pending');
+  const pending = messages.some((m) => (m.kind === 'draft' || m.kind === 'episode' || m.kind === 'change') && m.state === 'pending');
   const showChips = patient && !busy && !pending;
 
   return (
@@ -323,6 +418,29 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
                 ))}
               </li>
             );
+          if (m.kind === 'change') {
+            const p = m.proposal;
+            return (
+              <li key={m.id} className={`pt-cara-draft pt-cara-change is-${m.state}`} aria-label={`Proposed change: ${p.label}`}>
+                <span className="pt-cara-draft__label">{m.state === 'applied' ? `Done · ${m.where}` : m.state === 'cancelled' ? 'Cancelled' : `${p.label} · ${m.where}`}</span>
+                {p.before !== undefined && <span className="pt-cara-change__before">{p.before}</span>}
+                <strong className="pt-cara-draft__title">
+                  {p.before !== undefined && <span className="pt-cara-change__arrow" aria-hidden="true">→ </span>}
+                  {p.after}
+                </strong>
+                {m.state === 'pending' && (
+                  <span className="pt-cara-draft__actions">
+                    <button type="button" className="pt-button pt-button--small" onClick={() => cancelChange(m)}>
+                      Cancel
+                    </button>
+                    <button type="button" className={`pt-button pt-button--small ${p.danger ? 'pt-button--danger' : 'pt-button--primary'}`} onClick={() => applyChange(m)}>
+                      {p.danger ? 'Delete' : 'Apply'}
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          }
           if (m.kind === 'episode') {
             const e = m.eoc;
             const tp = e.touchpoints[0];
@@ -406,7 +524,7 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
       </ol>
       {showChips && (
         <div className="pt-cara-chips" role="group" aria-label="Try asking">
-          {suggestions(patient).filter((s) => !asked.includes(s)).map((s) => (
+          {(record ? (record.readOnly ? ['What needs me here?'] : recordSuggestions(record.ctx)) : suggestions(patient)).filter((s) => !asked.includes(s)).map((s) => (
             <button key={s} type="button" className="pt-cara-chip" onClick={() => send(s)}>
               {s}
             </button>

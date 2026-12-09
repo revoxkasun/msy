@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { seedPatients } from './data';
+import { eocDoc, patientDoc, tpDoc, type RecordRef } from './records';
+import { applyEdit, planEdit, type Proposal } from './recordEdits';
+
+const p = seedPatients()[0];
+const chest = p.eocs.find((e) => e.title.startsWith('Chest'))!;
+const trop = chest.touchpoints.find((t) => t.title.startsWith('Troponin (repeat)'))!;
+const diabetes = p.eocs.find((e) => e.title === 'Type 2 diabetes')!;
+const tpCtx = { patient: p, record: { kind: 'tp', eocId: chest.id, tpId: trop.id } as RecordRef, doc: tpDoc(p, chest, trop), prescribe: true };
+const eocCtx = { patient: p, record: { kind: 'eoc', eocId: diabetes.id } as RecordRef, doc: eocDoc(p, diabetes), prescribe: false };
+const meCtx = { patient: p, record: { kind: 'patient' } as RecordRef, doc: patientDoc(p), prescribe: true };
+const plan = (text: string, ctx: typeof tpCtx) => planEdit(text, ctx) as Proposal;
+
+describe('Cara on a record', () => {
+  it('reads changes to a touchpoint', () => {
+    expect(plan('Rename it to Troponin at 12h', tpCtx)).toMatchObject({ edit: { op: 'rename', value: 'Troponin at 12h' }, before: 'Troponin (repeat)' });
+    expect(plan('Mark this as done', tpCtx)).toMatchObject({ edit: { op: 'status', value: 'done' }, before: 'Review', after: 'Done' });
+    expect(plan('Move it to Friday 10:00', tpCtx)).toMatchObject({ edit: { op: 'when', value: 'Friday 10:00' } });
+    expect(plan('Change the detail to repeat sent to lab', tpCtx)).toMatchObject({ edit: { op: 'detail', value: 'Repeat sent to lab' } });
+    expect(plan('Add a follow-up: repeat in 2 weeks', tpCtx)).toMatchObject({ section: 'actions', after: 'Repeat in 2 weeks' });
+    expect(plan('Tick off review the result', tpCtx)).toMatchObject({ edit: { op: 'tick', done: true }, before: 'Review the result' });
+    expect(plan('Delete the attachment troponin report', tpCtx)).toMatchObject({ edit: { op: 'remove', section: 'files' }, danger: true });
+    expect(plan('Delete this touchpoint', tpCtx)).toMatchObject({ edit: { op: 'deleteTp' } });
+  });
+
+  it('on an episode, books touchpoints and closes it; scripts need a doctor', () => {
+    expect(plan('Book a dietitian review next week', eocCtx)).toMatchObject({ edit: { op: 'addTp' }, section: 'touchpoints' });
+    expect(plan('Close this episode', eocCtx)).toMatchObject({ edit: { op: 'status', value: 'closed' } });
+    expect(planEdit('Add medication Gliclazide 30 mg', eocCtx)).toEqual({ error: expect.stringMatching(/Only a doctor/) });
+  });
+
+  it('on the person, changes contact details', () => {
+    expect(plan('Change phone to 0412 000 111', meCtx)).toMatchObject({ edit: { op: 'contact', field: 'phone', value: '0412 000 111' }, section: 'contact' });
+    const fx = applyEdit(plan('Change phone to 0412 000 111', meCtx), meCtx);
+    expect(fx.patient!(p).profile!.phone).toBe('0412 000 111');
+  });
+
+  it('answers questions and asks when unsure', () => {
+    expect(planEdit('What needs me here?', tpCtx)).toBeNull();
+    expect(planEdit('Delete the unicorn', tpCtx)).toEqual({ error: expect.stringMatching(/couldn’t find/) });
+  });
+});

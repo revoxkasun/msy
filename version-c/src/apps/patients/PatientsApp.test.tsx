@@ -316,7 +316,7 @@ describe('Patients app', () => {
     const dialog = screen.getByRole('dialog', { name: 'Share Charlotte Mitchell' });
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(6);
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
   });
 
   it('Info shows Details, People and Content', async () => {
@@ -357,19 +357,19 @@ describe('Patients app', () => {
 
     // Done, back to the canvas, with the episode still open.
     await user.click(within(layer).getByRole('button', { name: 'Done' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
     expect(eoc(/^Chest pain admission/)).toHaveAttribute('aria-pressed', 'true');
 
     // The round back button.
     await user.click(screen.getByRole('button', { name: 'Imaging: Chest X-ray. Open' }));
     expect(screen.getByRole('dialog', { name: 'Chest X-ray details' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to overview' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
 
     // Esc.
     await user.click(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' }));
     await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
   });
 
   it('an episode opens from its corner button or a double-click, and links to its touchpoints', async () => {
@@ -522,7 +522,7 @@ describe('Patients app', () => {
     const added = screen.getByRole('button', { name: 'Phone call: Follow-up call. Open' });
     expect(added).toHaveClass('is-new');
     expect(eoc(/^Type 2 diabetes/)).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Follow-up call added to Type 2 diabetes');
 
     // An episode: a name, an area (which picks a lead), done.
@@ -652,6 +652,77 @@ describe('Patients app', () => {
     expect(screen.getByRole('button', { name: 'Appointment: First review. Open' })).toBeInTheDocument();
     expect(within(draft).getByText('Episode opened')).toBeInTheDocument();
   }, 10000);
+
+  it('Cara opens beside a record and changes it from the chat: add, tick, status, rename and delete', async () => {
+    const { user } = setup();
+    await user.click(eoc(/^Chest pain admission/));
+    await user.click(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' }));
+    // Her chat opens on its own, on this record.
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    expect(chat.getByText(/I’m on Troponin \(repeat\) with you/)).toBeInTheDocument();
+    expect(chat.getByRole('group', { name: 'Try asking' })).toBeInTheDocument();
+    const ask = async (text: string, label: string) => {
+      await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), `${text}{Enter}`);
+      return chat.findByRole('listitem', { name: `Proposed change: ${label}` }, { timeout: 5000 });
+    };
+
+    // Add a note: the card glows while she drafts, and nothing changes until it's applied.
+    let card = await ask('Add a note: daughter visiting at 3pm', 'Add to Notes');
+    expect(screen.getByRole('region', { name: 'Notes' })).toHaveClass('is-cara');
+    expect(within(screen.getByRole('region', { name: 'Notes' })).queryByText('Daughter visiting at 3pm')).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(within(screen.getByRole('region', { name: 'Notes' })).getByText('Daughter visiting at 3pm')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Activity log' })).getByText('Added to notes')).toBeInTheDocument();
+
+    // Tick a follow-up.
+    card = await ask('Tick off review the result', 'Tick off in Follow-ups');
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(within(screen.getByRole('region', { name: 'Follow-ups' })).getByRole('checkbox', { name: /Review the result/ })).toBeChecked();
+
+    // Status and title change the touchpoint everywhere.
+    card = await ask('Mark this as done', 'Change status');
+    expect(within(card).getByText('Review')).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(within(screen.getByRole('region', { name: 'Touchpoint' })).getByText('Done')).toBeInTheDocument();
+    card = await ask('Rename it to Troponin at 12h', 'Rename');
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('dialog', { name: 'Troponin at 12h details' })).toBeInTheDocument();
+
+    // Cancel leaves it as it was.
+    card = await ask('Delete the attachment troponin report', 'Delete from Attachments');
+    await user.click(within(card).getByRole('button', { name: 'Cancel' }));
+    expect(within(screen.getByRole('region', { name: 'Attachments' })).getByText('Troponin (repeat) report.pdf')).toBeInTheDocument();
+
+    // Deleting the touchpoint closes its layer.
+    card = await ask('Delete this touchpoint', 'Delete touchpoint');
+    await user.click(within(card).getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('dialog', { name: /details$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Troponin at 12h\. Open$/ })).not.toBeInTheDocument();
+  }, 20000);
+
+  it('on an episode Cara books touchpoints there, and on a shared record she only reads', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));
+    const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    await user.type(chat.getByRole('textbox', { name: 'Message Cara' }), 'Book a dietitian review next week{Enter}');
+    const card = await chat.findByRole('listitem', { name: 'Proposed change: New touchpoint' }, { timeout: 5000 });
+    await user.click(within(card).getByRole('button', { name: 'Apply' }));
+    expect(within(screen.getByRole('region', { name: 'Touchpoints' })).getByRole('button', { name: /^Open .*review/i })).toBeInTheDocument();
+
+    // Closed, Cara can be opened again from the layer's bar.
+    await user.click(chat.getByRole('button', { name: 'Close chat' }));
+    expect(screen.queryByRole('dialog', { name: 'Care Minion chat' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Cara, Care Minion/ }));
+    expect(screen.getByRole('dialog', { name: 'Care Minion chat' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    await user.click(within(nav()).getByRole('button', { name: /^Oliver Grant/ }));
+    await user.click(screen.getByRole('button', { name: 'Open Hip fracture rehab' }));
+    const chat2 = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
+    expect(chat2.getByText(/shared with you, so I can read it but not change it/)).toBeInTheDocument();
+    await user.type(chat2.getByRole('textbox', { name: 'Message Cara' }), 'Add a note: walked to the door{Enter}');
+    expect(await chat2.findByText(/so I can’t change it/)).toBeInTheDocument();
+  }, 15000);
 
   it('Cara can be stopped mid-flow, and nothing is added', async () => {
     const { user } = setup();

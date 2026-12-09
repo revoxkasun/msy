@@ -10,7 +10,8 @@ import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
-import { MinionPanel, type CaraCanvas } from './Minion';
+import { MinionPanel, type CaraCanvas, type CaraRecord } from './Minion';
+import { applyEdit } from './recordEdits';
 import type { Draft } from './minion';
 import {
   IconCaret,
@@ -234,6 +235,9 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   const [caraGhost, setCaraGhost] = useState<Draft | null>(null);
   const [caraGhostEoc, setCaraGhostEoc] = useState<EOC | null>(null);
   const [caraGlow, setCaraGlow] = useState<string | null>(null);
+  // On an open record: the card Cara is working on, and the one she just changed.
+  const [caraFocus, setCaraFocus] = useState<string | null>(null);
+  const [caraChanged, setCaraChanged] = useState<{ id: string; n: number } | null>(null);
   const [caraWorking, setCaraWorking] = useState(false);
   /** How much of the window Cara's panel covers on a small screen. */
   const [panelCover, setPanelCover] = useState(0);
@@ -491,7 +495,35 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   const layerKey = layerOpen ? inlineDoc!.key : null;
   useEffect(() => {
     if (layerKey) layerRef.current?.focus({ preventScroll: true });
-  }, [layerKey]);
+    setCaraFocus(null);
+    // Cara comes along: her chat opens beside the record.
+    if (layerKey && access.cara) setMinionOpen(true);
+  }, [layerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Cara on the open record: she reads it and proposes changes; applied, they land here. */
+  const caraRecord: CaraRecord | null =
+    layerOpen && patient && inlineDoc && inlineRef
+      ? {
+          key: inlineDoc.key,
+          ctx: { patient, record: inlineRef, doc: forAccess(inlineDoc, access), prescribe: access.prescribe },
+          readOnly: !owned,
+          focus: setCaraFocus,
+          apply: (prop) => {
+            const fx = applyEdit(prop, { patient, record: inlineRef });
+            const key = inlineDoc.key;
+            if (fx.doc) setDocs((d) => ({ ...d, [key]: fx.doc!(d[key] ?? inlineDoc) }));
+            if (fx.patient) update(patient.id, fx.patient);
+            if (inlineRef.kind !== 'patient') {
+              if (fx.eoc) updateEoc(patient.id, inlineRef.eocId, fx.eoc);
+              if (fx.tp && inlineRef.kind === 'tp') updateTp(patient.id, inlineRef.eocId, inlineRef.tpId, fx.tp);
+            }
+            if (fx.close) {
+              setInline(null);
+              showToast(`${prop.before} deleted`);
+            } else setCaraChanged((c) => ({ id: prop.section, n: (c?.n ?? 0) + 1 }));
+          },
+        }
+      : null;
 
   const cardRefreshing = patient ? !!refreshing[patient.id] : false;
 
@@ -651,7 +683,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
 
       {/* ---------------- an episode, touchpoint or record: a second layer over the window ---------------- */}
       {patient && inline && inlineDoc && inlineRef && (
-        <div className="pt-layer" key={inlineDoc.key} role="dialog" aria-label={`${inlineTitle} details`} tabIndex={-1} ref={layerRef}
+        <div className="pt-layer" key={inlineDoc.key} style={minionOpen && panelCover ? { right: panelCover } : undefined} role="dialog" aria-label={`${inlineTitle} details`} tabIndex={-1} ref={layerRef}
           onKeyDown={(e) => e.key === 'Escape' && e.target === e.currentTarget && setInline(null)}>
           <RecordView
             variant="layer"
@@ -668,6 +700,15 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
             onOpen={openRecord}
             onBack={() => setInline(null)}
             barHandlers={dragHandlers}
+            caraFocus={minionOpen ? caraFocus : null}
+            changed={caraChanged}
+            actions={
+              access.cara && (
+                <button type="button" className={`pt-layer__cara${minionOpen ? ' is-open' : ''}`} aria-expanded={minionOpen} aria-label="Cara, Care Minion. Open chat" title="Cara" onClick={() => setMinionOpen(!minionOpen)}>
+                  <MinionOrb size={22} />
+                </button>
+              )
+            }
             chrome={
               <div className="pt-traffic pt-traffic--inline">
                 <button type="button" className="pt-traffic__light pt-traffic__light--close" aria-label="Close Patients" onClick={onClose} />
@@ -719,6 +760,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
           shell={shell}
           onCover={setPanelCover}
           onClose={() => setMinionOpen(false)}
+          record={caraRecord}
         />
       )}
     </div>
