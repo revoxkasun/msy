@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
 import { ScriptDialog } from './ScriptDialog';
+import { PatientAvatar } from './PatientAvatar';
 import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint } from './data';
 import {
   IconArrow,
@@ -634,6 +635,66 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
         );
       }
 
+      case 'person': {
+        const pr = patient.profile;
+        if (isEditing)
+          return (
+            <form
+              className="pt-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                const v = (k: string) => String(f.get(k) ?? '').trim();
+                onUpdatePatient({ profile: { ...pr, language: v('language'), interpreter: v('interpreter'), needs: v('needs'), gp: v('gp') } });
+                onDoc((d) => touch(d, s.id, ['Edited patient details', patient.name]));
+                stop();
+              }}
+            >
+              <div className="pt-form__row">
+                <Field label="Language">
+                  <input name="language" className="pt-input" defaultValue={pr.language} autoFocus />
+                </Field>
+                <Field label="Interpreter">
+                  <input name="interpreter" className="pt-input" defaultValue={pr.interpreter ?? ''} placeholder="Not needed" />
+                </Field>
+              </div>
+              <Field label="Communication needs">
+                <input name="needs" className="pt-input" defaultValue={pr.needs ?? ''} placeholder="Hearing, sight, memory…" />
+              </Field>
+              <Field label="GP">
+                <input name="gp" className="pt-input" defaultValue={pr.gp} />
+              </Field>
+              <FormButtons onCancel={stop} />
+            </form>
+          );
+        return (
+          <div className="pt-person">
+            <div className="pt-person__head">
+              <PatientAvatar patient={patient} size="md" />
+              <span className="pt-person__who">
+                <span className="pt-sec__name">{patient.name}</span>
+                <span className="pt-sec__meta">{[patient.age ? `${patient.age} years` : '', patient.sex].filter(Boolean).join(' · ')}</span>
+              </span>
+            </div>
+            <dl className="pt-kv">
+              <dt>Born</dt>
+              <dd>{pr.dob || '—'}</dd>
+              <dt>MRN</dt>
+              <dd>
+                <Copyable value={patient.mrn} label="MRN">{patient.mrn}</Copyable>
+              </dd>
+              <dt>Language</dt>
+              <dd>{pr.language || '—'}</dd>
+              <dt>Interpreter</dt>
+              <dd>{pr.interpreter ? <Pill tone="amber">{pr.interpreter}</Pill> : 'Not needed'}</dd>
+              <dt>GP</dt>
+              <dd>{pr.gp ? <Copyable value={pr.gp} label="GP">{pr.gp}</Copyable> : '—'}</dd>
+            </dl>
+            {pr.needs && <p className="pt-contact__needs">{pr.needs}</p>}
+          </div>
+        );
+      }
+
       case 'contact': {
         const pr = patient.profile;
         const first = patient.name.split(' ')[0];
@@ -654,10 +715,6 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                     preferred: (v('preferred') || undefined) as typeof pr.preferred,
                     bestTime: v('bestTime'),
                     address: v('address'),
-                    language: v('language'),
-                    interpreter: v('interpreter'),
-                    needs: v('needs'),
-                    gp: v('gp'),
                     reminders: f.get('reminders') === 'on',
                   },
                 });
@@ -684,22 +741,8 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                   <input name="bestTime" className="pt-input" defaultValue={pr.bestTime ?? ''} placeholder="e.g. After 4pm" />
                 </Field>
               </div>
-              <Field label="Address">
+              <Field label="Home address">
                 <input name="address" className="pt-input" defaultValue={pr.address} />
-              </Field>
-              <div className="pt-form__row">
-                <Field label="Language">
-                  <input name="language" className="pt-input" defaultValue={pr.language} />
-                </Field>
-                <Field label="Interpreter">
-                  <input name="interpreter" className="pt-input" defaultValue={pr.interpreter ?? ''} placeholder="Not needed" />
-                </Field>
-              </div>
-              <Field label="Communication needs">
-                <input name="needs" className="pt-input" defaultValue={pr.needs ?? ''} placeholder="Hearing, sight, memory…" />
-              </Field>
-              <Field label="GP">
-                <input name="gp" className="pt-input" defaultValue={pr.gp} />
               </Field>
               <label className="pt-check-row">
                 <input type="checkbox" name="reminders" className="pt-check" defaultChecked={!!pr.reminders} />
@@ -711,13 +754,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
         const tel = (n: string) => `tel:${n.replace(/\s/g, '')}`;
         return (
           <div className="pt-contact">
-            <p className="pt-contact__id">
-              {patient.age ? `${patient.age} · ${patient.sex}` : patient.sex}
-              {pr.dob && ` · Born ${pr.dob}`} · <span className="pt-nowrap">MRN {patient.mrn}</span>
-            </p>
-
             <div className="pt-contact__group" role="group" aria-label={`Reach ${first}`}>
-              <span className="pt-contact__label">Reach {first}</span>
               <div className="pt-contact__row">
                 <span className="pt-contact__icon" aria-hidden="true">
                   <IconPhone size={16} />
@@ -798,23 +835,10 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
               </div>
             )}
 
-            <div className="pt-contact__group" role="group" aria-label={`Talking with ${first}`}>
-              <span className="pt-contact__label">Talking with {first}</span>
-              <dl className="pt-kv">
-                <dt>Language</dt>
-                <dd>{pr.language || '—'}</dd>
-                <dt>Interpreter</dt>
-                <dd>{pr.interpreter ? <Pill tone="amber">{pr.interpreter}</Pill> : 'Not needed'}</dd>
-              </dl>
-              {pr.needs && <p className="pt-contact__needs">{pr.needs}</p>}
-            </div>
-
-            <div className="pt-contact__group" role="group" aria-label="Address and GP">
+            <div className="pt-contact__group" role="group" aria-label="Address and reminders">
               <dl className="pt-kv">
                 <dt>Home</dt>
                 <dd>{pr.address ? <Copyable value={pr.address} label="address">{pr.address}</Copyable> : '—'}</dd>
-                <dt>GP</dt>
-                <dd>{pr.gp ? <Copyable value={pr.gp} label="GP">{pr.gp}</Copyable> : '—'}</dd>
                 <dt>Reminders</dt>
                 <dd>{pr.reminders ? <Pill tone="green">SMS on</Pill> : <Pill>Off</Pill>}</dd>
               </dl>
@@ -1034,7 +1058,7 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
   /** Lists made from episodes (results, comms) change on the episodes themselves. */
   const derived = (s: Section) => s.items.some((i) => i.open);
   const actionFor = (s: Section): 'edit' | 'add' | undefined =>
-    s.kind === 'details' || s.kind === 'summary' || s.kind === 'contact' || s.kind === 'billing' || (s.kind === 'findings' && tp)
+    s.kind === 'details' || s.kind === 'summary' || s.kind === 'person' || s.kind === 'contact' || s.kind === 'billing' || (s.kind === 'findings' && tp)
       ? 'edit'
       : ((s.kind === 'list' && !derived(s)) || s.kind === 'checklist') && (prescribe || !SCRIPT_SECTIONS.includes(s.id))
         ? 'add'

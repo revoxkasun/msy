@@ -38,7 +38,9 @@ export type SectionKind =
   | 'list'
   | 'checklist'
   | 'log'
-  /** The patient's own details: name, contact and GP. */
+  /** Who the patient is: name, birth, MRN, language and GP. */
+  | 'person'
+  /** How to reach them: phone, email, next of kin, address. */
   | 'contact'
   /** Counts, money and invoices. */
   | 'billing'
@@ -255,7 +257,8 @@ export function patientDoc(patient: Patient, now = Date.now()): RecordDoc {
     ...patient.eocs.filter((e) => e.status === 'closed' && !isNewEoc(e)).flatMap((e) => MEDS[e.specialty].map((m) => item(m.title, m.detail, m.date, 'Ended', 'grey'))),
   ];
   const sections = [
-    section('contact', 'Name & contact', 'contact', [], 30 * DAY, now),
+    section('person', 'Patient details', 'person', [], 30 * DAY, now),
+    section('contact', 'Contact', 'contact', [], 30 * DAY, now),
     section('addresses', 'Addresses', 'list', [item('Home', p.address, '', 'Primary', 'blue'), ...(p.postal ? [item('Postal', p.postal, '', 'Postal', 'grey')] : [])].filter((a) => a.detail), 30 * DAY, now),
     section('contacts', 'Additional contacts', 'list', p.contacts.map((c) => item(c.name, `${c.relation} · ${c.phone}`, c.relation, c.kin ? 'Next of kin' : undefined, 'blue')), 14 * DAY, now),
     section('covers', 'Covers', 'list', p.covers.map((c) => item(c.name, `No. ${c.number}`, `Expires ${c.expires}`, c.active ? 'Active' : 'Expired', c.active ? 'green' : 'grey')), 60 * DAY, now),
@@ -267,7 +270,7 @@ export function patientDoc(patient: Patient, now = Date.now()): RecordDoc {
     section('results', 'Results', 'list', pick(['lab', 'imaging']), 3 * HOUR, now),
     section('comms', 'Comms', 'list', [...pick(['call', 'message']), ...(p.phone ? [item('Appointment reminders', `SMS to ${p.phone}`, 'On', 'SMS', 'grey')] : [])], 2 * DAY, now),
   ];
-  const columns = [['contact', 'addresses', 'contacts', 'covers'], ['billing', 'eocs', 'log'], ['notes', 'scripts', 'results', 'comms']];
+  const columns = [['person', 'contact', 'addresses', 'contacts', 'covers'], ['billing', 'eocs', 'log'], ['notes', 'scripts', 'results', 'comms']];
   return {
     key: `${patient.id}/profile`,
     sections: Object.fromEntries(sections.map((s) => [s.id, s])),

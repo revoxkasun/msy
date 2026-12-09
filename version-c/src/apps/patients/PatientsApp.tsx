@@ -215,7 +215,7 @@ function ShareDialog({ patient, onClose, onCopy }: { patient: Patient; onClose: 
 
 /** A person-summary line opens just its cards, in a drawer at the right of the canvas. */
 const DRAWERS: Record<string, { title: string; ids: string[] }> = {
-  contact: { title: 'Contact', ids: ['contact'] },
+  contact: { title: 'Details & contact', ids: ['person', 'contact'] },
   billing: { title: 'Billing', ids: ['billing'] },
   covers: { title: 'Covers', ids: ['covers'] },
   notes: { title: 'Notes', ids: ['notes'] },

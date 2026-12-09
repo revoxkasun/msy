@@ -74,7 +74,14 @@ describe('Patients app', () => {
   it('the contact card shows how to reach the patient, who to call instead, and how to talk with them', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /^Contact: / }));
-    const card = within(screen.getByRole('region', { name: 'Name & contact' }));
+    // Two cards: who the patient is, and how to reach them.
+    const drawer = within(screen.getByRole('complementary', { name: 'Details & contact drawer' }));
+    expect(drawer.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Patient details', 'Contact']);
+    const person = within(drawer.getByRole('region', { name: 'Patient details' }));
+    expect(person.getByText('12 Mar 1972')).toBeInTheDocument();
+    expect(person.getByText('Not needed')).toBeInTheDocument();
+    expect(person.getByText('Dr Helen Marsh, Glebe Family Practice')).toBeInTheDocument();
+    const card = within(drawer.getByRole('region', { name: 'Contact' }));
     const reach = within(card.getByRole('group', { name: 'Reach Charlotte' }));
     expect(reach.getByRole('link', { name: 'Call Charlotte' })).toHaveAttribute('href', 'tel:0412555019');
     expect(reach.getByRole('link', { name: 'Message Charlotte' })).toHaveAttribute('href', 'sms:0412555019');
@@ -84,7 +91,6 @@ describe('Patients app', () => {
     const kin = within(card.getByRole('group', { name: 'If there’s no answer' }));
     expect(kin.getByText('Emily Mitchell')).toBeInTheDocument();
     expect(kin.getByRole('link', { name: 'Call Emily Mitchell' })).toHaveAttribute('href', 'tel:0413222870');
-    expect(within(card.getByRole('group', { name: 'Talking with Charlotte' })).getByText('Not needed')).toBeInTheDocument();
     expect(card.getByText('SMS on')).toBeInTheDocument();
     // Allergies live on the patient card, not with contact details.
     expect(card.queryByText('Penicillin')).not.toBeInTheDocument();
@@ -94,12 +100,12 @@ describe('Patients app', () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: /^Contact: / }));
     const chat = within(screen.getByRole('dialog', { name: 'Care Minion chat' }));
-    expect(chat.getByText(/I’m on Charlotte’s contact with you/)).toBeInTheDocument();
+    expect(chat.getByText(/I’m on Charlotte’s details & contact with you/)).toBeInTheDocument();
     await user.click(within(chat.getByRole('group', { name: 'Try asking' })).getByRole('button', { name: 'Change phone to 0412 000 111' }));
     let card = await chat.findByRole('listitem', { name: 'Proposed change: Change phone' }, { timeout: 5000 });
-    expect(screen.getByRole('region', { name: 'Name & contact' })).toHaveClass('is-cara');
+    expect(screen.getByRole('region', { name: 'Contact' })).toHaveClass('is-cara');
     await user.click(within(card).getByRole('button', { name: 'Apply' }));
-    expect(within(screen.getByRole('region', { name: 'Name & contact' })).getByText('0412 000 111')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Contact' })).getByText('0412 000 111')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Contact: 0412 000 111/ })).toBeInTheDocument();
 
     // A note, asked from the contact drawer: the drawer turns to Notes.
@@ -114,12 +120,12 @@ describe('Patients app', () => {
   it('contact details and notes edited on the record show on the canvas', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Full record' }));
-    await user.click(screen.getByRole('button', { name: 'Edit Name & contact' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Contact' }));
     const phone = screen.getByRole('textbox', { name: 'Phone' });
     await user.clear(phone);
     await user.type(phone, '0499 000 111');
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    expect(within(screen.getByRole('region', { name: 'Name & contact' })).getByText('0499 000 111')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Contact' })).getByText('0499 000 111')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add to Notes' }));
     await user.type(screen.getByRole('textbox', { name: 'New notes title' }), 'Daughter visiting at 3pm');
@@ -135,7 +141,7 @@ describe('Patients app', () => {
   it('phone numbers, addresses and cover numbers copy with a click', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Full record' }));
-    const contact = within(screen.getByRole('region', { name: 'Name & contact' }));
+    const contact = within(screen.getByRole('region', { name: 'Contact' }));
     await user.click(contact.getByRole('button', { name: 'Copy phone: 0412 555 019' }));
     expect(await navigator.clipboard.readText()).toBe('0412 555 019');
     expect(contact.getByRole('button', { name: 'phone copied' })).toHaveAttribute('data-tip', 'Copied');

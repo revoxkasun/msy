@@ -209,10 +209,10 @@ export function planEdit(text: string, ctx: RecordContext): Proposal | { error: 
     if (pref && !/\btime\b/.test(t)) return { edit: { op: 'contact', field: 'preferred', value: pref }, section: 'contact', label: 'Change preferred contact', before: pr.preferred ?? 'No preference', after: pref };
     // Interpreter.
     if (/\binterpreter\b/.test(t)) {
-      if (/\b(no|not|doesn’t|doesn't|remove)\b/.test(t)) return { edit: { op: 'contact', field: 'interpreter', value: '' }, section: 'contact', label: 'Interpreter', before: pr.interpreter || 'Not needed', after: 'Not needed' };
+      if (/\b(no|not|doesn’t|doesn't|remove)\b/.test(t)) return { edit: { op: 'contact', field: 'interpreter', value: '' }, section: doc.sections.person ? 'person' : 'contact', label: 'Interpreter', before: pr.interpreter || 'Not needed', after: 'Not needed' };
       const lang = text.match(/\b([A-Z][a-z]+)\s+interpreter\b/)?.[1] ?? text.match(/\binterpreter\b.*?\b(?:for|in)\s+([A-Za-z]+)/i)?.[1] ?? valueAfter(text, /\binterpreter\b/i);
       if (!lang) return { error: 'Which language does the interpreter need?' };
-      return { edit: { op: 'contact', field: 'interpreter', value: cap(lang) }, section: 'contact', label: 'Interpreter', before: pr.interpreter || 'Not needed', after: cap(lang) };
+      return { edit: { op: 'contact', field: 'interpreter', value: cap(lang) }, section: doc.sections.person ? 'person' : 'contact', label: 'Interpreter', before: pr.interpreter || 'Not needed', after: cap(lang) };
     }
     const field: ContactField | null = /\b(best time|call time|when to call)\b/.test(t) ? 'bestTime' : /\b(needs?|hearing|deaf|sight|vision|memory)\b/.test(t) && /\b(add|change|update|set|note)\b/.test(t) ? 'needs' : /\b(phone|mobile|number)\b/.test(t) ? 'phone' : /\be-?mail\b/.test(t) ? 'email' : /\b(gp|doctor)\b/.test(t) ? 'gp' : /\blanguage\b/.test(t) ? 'language' : /\baddress\b/.test(t) && /\b(change|update|set|edit|moved)\b/.test(t) ? 'address' : null;
     if (field && /\b(change|update|set|edit|new|moved|is now|add|note)\b/.test(t)) {
@@ -221,7 +221,7 @@ export function planEdit(text: string, ctx: RecordContext): Proposal | { error: 
       const v = field === 'email' ? raw.toLowerCase() : field === 'phone' ? raw : clean(raw);
       if (!v) return { error: `What’s the new ${FIELD_LABEL[field].toLowerCase()}?` };
       const before = String(pr[field as keyof Profile] ?? '') || 'Not added';
-      return { edit: { op: 'contact', field, value: v }, section: field === 'address' && doc.sections.addresses ? 'addresses' : 'contact', label: `Change ${FIELD_LABEL[field].toLowerCase()}`, before, after: v };
+      return { edit: { op: 'contact', field, value: v }, section: field === 'address' ? 'contact' : ['language', 'gp', 'needs'].includes(field) && doc.sections.person ? 'person' : 'contact', label: `Change ${FIELD_LABEL[field].toLowerCase()}`, before, after: v };
     }
   }
 
