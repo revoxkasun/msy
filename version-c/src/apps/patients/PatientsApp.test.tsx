@@ -472,6 +472,31 @@ describe('Patients app', () => {
     expect(screen.getByRole('button', { name: 'Lab result: Troponin at 12h. Open' })).toBeInTheDocument();
   });
 
+  it('Attachments add a document from a dialog: a file, its type, date and source', async () => {
+    const { user } = setup();
+    await user.click(eoc(/^Chest pain admission/));
+    await user.click(screen.getByRole('button', { name: 'Lab result: Troponin (repeat). Open' }));
+    await user.click(screen.getByRole('button', { name: 'Add to Attachments' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Attach a document' }));
+    // A file is needed.
+    await user.click(dialog.getByRole('button', { name: 'Attach' }));
+    expect(dialog.getAllByText('Choose a file to attach').length).toBeGreaterThan(0);
+
+    await user.upload(dialog.getByLabelText('Choose a file'), new File(['%PDF'], 'ECG troponin 12h.pdf', { type: 'application/pdf' }));
+    expect(dialog.getByText('ECG troponin 12h.pdf', { selector: 'strong' })).toBeInTheDocument();
+    // The name fills in, and the type is guessed from it.
+    expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('ECG troponin 12h.pdf');
+    expect(dialog.getByRole('combobox', { name: 'Type' })).toHaveValue('Pathology report');
+    await user.type(dialog.getByRole('textbox', { name: 'From' }), 'Hospital lab');
+    await user.click(dialog.getByRole('button', { name: 'Attach' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Attach a document' })).not.toBeInTheDocument();
+    const files = within(screen.getByRole('region', { name: 'Attachments' }));
+    expect(files.getByText('ECG troponin 12h.pdf')).toBeInTheDocument();
+    expect(files.getByText('Pathology report · from Hospital lab')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Activity log' })).getByText('Attached a document')).toBeInTheDocument();
+  });
+
   it('Add, tick and delete items in list cards', async () => {
     const { user } = setup();
     await user.click(screen.getByRole('button', { name: 'Open Type 2 diabetes' }));

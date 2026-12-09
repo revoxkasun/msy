@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Highlighted, KIND_LABEL } from './Canvas';
 import { ScriptDialog } from './ScriptDialog';
+import { AttachDialog } from './AttachDialog';
 import { PatientAvatar } from './PatientAvatar';
 import { money, needsYou, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint } from './data';
 import {
@@ -999,7 +1000,17 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                 }}
               />
             )}
-            {isEditing && !SCRIPT_SECTIONS.includes(s.id) && (
+            {isEditing && s.id === 'files' && (
+              <AttachDialog
+                where={tp?.title ?? eoc?.title ?? patient.name}
+                onClose={stop}
+                onAdd={(item) => {
+                  setItems(s.id, (items) => [{ id: newId(), ...item }, ...items], ['Attached a document', item.title]);
+                  stop();
+                }}
+              />
+            )}
+            {isEditing && !SCRIPT_SECTIONS.includes(s.id) && s.id !== 'files' && (
               <AddItemForm
                 sectionTitle={s.title}
                 onCancel={stop}

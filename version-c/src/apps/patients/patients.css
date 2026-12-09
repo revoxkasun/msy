@@ -4253,3 +4253,127 @@ button.pt-crumb:hover {
 .pt-contact > .pt-contact__group:first-child .pt-contact__label {
   display: none;
 }
+
+/* ---------------- attach a document ---------------- */
+
+.pt-attach__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pt-attach__body .pt-modal__lead {
+  margin: 0;
+}
+
+.pt-attach__drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 22px 16px;
+  border: 1.5px dashed rgba(0, 0, 0, 0.16);
+  border-radius: 14px;
+  text-align: center;
+  background: #f8f9fb;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.pt-attach__drop.is-over {
+  border-color: var(--pt-blue);
+  background: rgba(0, 144, 255, 0.06);
+}
+
+.pt-attach__drop.is-invalid {
+  border-color: var(--pt-bad);
+}
+
+.pt-attach__icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  color: var(--pt-blue);
+  background: rgba(0, 144, 255, 0.1);
+}
+
+.pt-attach__drop-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.pt-attach__hint {
+  font-size: 12.5px;
+  color: var(--pt-faint);
+}
+
+.pt-attach__browse {
+  font-weight: 500;
+  color: var(--pt-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pt-attach__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pt-attach__file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 12px;
+  background: #f3f4f7;
+}
+
+.pt-attach__ext {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 46px;
+  border-radius: 8px;
+  font: 600 10px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  color: #fff;
+  background: var(--pt-bad);
+}
+
+.pt-attach__meta {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--pt-faint);
+}
+
+.pt-attach__meta strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.pt-attach__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+
+.pt-attach__span2 {
+  grid-column: span 2;
+}
+
+.pt-attach .pt-input--area {
+  resize: vertical;
+}
