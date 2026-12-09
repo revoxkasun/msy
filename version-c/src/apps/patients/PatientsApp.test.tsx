@@ -61,8 +61,11 @@ describe('Patients app', () => {
     expect(within(scripts).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Scripts', 'Results']);
     expect(screen.queryByRole('complementary', { name: 'Billing drawer' })).not.toBeInTheDocument();
 
-    // Close it, or go on to the full record.
-    await user.click(within(scripts).getByRole('button', { name: 'Close drawer' }));
+    // A click outside closes it; so does its close button.
+    await user.click(screen.getByRole('region', { name: 'Charlotte Mitchell canvas' }));
+    expect(screen.queryByRole('complementary', { name: /drawer$/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Scripts & results: / }));
+    await user.click(within(screen.getByRole('complementary', { name: 'Scripts & results drawer' })).getByRole('button', { name: 'Close drawer' }));
     expect(screen.queryByRole('complementary', { name: /drawer$/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Covers: / }));
     await user.click(within(screen.getByRole('complementary', { name: 'Covers drawer' })).getByRole('button', { name: 'Full record' }));

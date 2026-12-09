@@ -510,6 +510,18 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
     if (inline) setDrawer(null);
   }, [inline]);
   useEffect(() => setDrawer(null), [patient?.id]);
+  // A click anywhere outside the drawer closes it, except in Cara's chat (she works on it) and dialogs or menus over it.
+  useEffect(() => {
+    if (!drawer) return;
+    const away = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (!el?.closest || el.closest('.pt-drawer, .pt-minion-panel, .pt-minion, .pt-modal-scrim, [role="menu"], .pt-toast')) return;
+      setDrawer(null);
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [drawer]);
+
   const openDrawer = (focus: string) => {
     setInline(null);
     setDrawer(focus);
