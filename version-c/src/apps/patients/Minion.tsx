@@ -100,6 +100,8 @@ const DRAFT_MS = 1900 * PACE;
 const READ_ALL_MS = 1900 * PACE;
 
 interface Props {
+  /** Closing: the panel slides away before it goes. */
+  leaving?: boolean;
   patient: Patient | null;
   /** Shared cards are read-only: Cara won't add to them. */
   readOnly: boolean;
@@ -123,7 +125,7 @@ interface Props {
  * the episode it belongs to, and drafts the touchpoint there as a glowing
  * card. Add it from the chat, or cancel.
  */
-export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover, record = null, person = null }: Props) {
+export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover, record = null, person = null, leaving = false }: Props) {
   const [left, setLeft] = useState<number | null>(null);
   useLayoutEffect(() => {
     const r = shell.current?.getBoundingClientRect();
@@ -393,7 +395,8 @@ export function MinionPanel({ patient, readOnly, canvas, onClose, shell, onCover
 
   return (
     <div
-      className={`pt-minion-panel${over ? ' is-over' : ''}`}
+      className={`pt-minion-panel${over ? ' is-over' : ''}${leaving ? ' is-leaving' : ''}`}
+      aria-hidden={leaving || undefined}
       role="dialog"
       aria-label="Care Minion chat"
       style={{ left: left ?? '100%', width: PANEL_W }}

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { EXIT_MS, useExit } from './motion';
 import { IconCheck } from './icons';
 
 const ITEM_SELECTOR = '[role^="menuitem"]:not([aria-disabled="true"])';
@@ -51,6 +52,8 @@ interface MenuButtonProps {
 /** A small glass dropdown inside the app window (title, export, range and tile menus). */
 export function MenuButton({ label, items, align = 'left', className = '', children, onOpenChange, disabled, title }: MenuButtonProps) {
   const [open, setOpenState] = useState(false);
+  // The menu fades out quickly when it closes.
+  const [menuShown, menuLeaving] = useExit(open, Math.min(EXIT_MS, 120));
   const wrap = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -101,13 +104,14 @@ export function MenuButton({ label, items, align = 'left', className = '', child
       >
         {children}
       </button>
-      {open && (
+      {menuShown && (
         <div
           ref={menu}
           id={id}
           role="menu"
           aria-label={label}
-          className={`pt-menu pt-menu--${align}`}
+          className={`pt-menu pt-menu--${align}${menuLeaving ? ' is-leaving' : ''}`}
+          aria-hidden={menuLeaving || undefined}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
               e.stopPropagation();

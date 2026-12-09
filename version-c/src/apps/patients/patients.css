@@ -4542,3 +4542,175 @@ button.pt-crumb:hover {
   color: var(--pt-bad);
   font-size: 12.5px;
 }
+
+/* ================= Motion: smoother in, out and between ================= */
+
+.pt-app,
+.pt-minion-panel {
+  /* Entering: quick start, soft landing. Leaving: gentle start, quick finish. */
+  --pt-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pt-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --pt-move: 420ms;
+}
+
+/* Panels leave the way they came. */
+.is-leaving {
+  pointer-events: none;
+}
+
+.pt-drawer.is-leaving {
+  animation: pt-drawer-out 200ms var(--pt-ease-in) forwards;
+}
+
+@keyframes pt-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+.pt-layer.is-leaving {
+  animation: pt-layer-out 200ms var(--pt-ease-in) forwards;
+}
+
+@keyframes pt-layer-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+.pt-minion-panel.is-leaving {
+  animation: pt-panel-out 200ms var(--pt-ease-in) forwards;
+}
+
+@keyframes pt-panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(-40px) scale(0.98);
+  }
+}
+
+.pt-menu.is-leaving {
+  animation: pt-menu-out 120ms var(--pt-ease-in) forwards;
+}
+
+@keyframes pt-menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Panels arrive a touch further and settle; the content follows a beat behind. */
+.pt-drawer {
+  animation: pt-drawer-in 320ms var(--pt-ease-out);
+}
+
+@keyframes pt-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+.pt-drawer .pt-sec,
+.pt-layer .pt-sec {
+  animation: pt-rise 360ms var(--pt-ease-out) both;
+}
+
+.pt-drawer .pt-sec:nth-child(2),
+.pt-layer .pt-board__col > .pt-sec:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.pt-drawer .pt-sec:nth-child(3),
+.pt-layer .pt-board__col > .pt-sec:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.pt-drawer .pt-sec:nth-child(n + 4),
+.pt-layer .pt-board__col > .pt-sec:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+
+@keyframes pt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* On the canvas, cards and their lines glide to where they belong instead of jumping. */
+.pt-node {
+  transition: opacity 200ms ease, box-shadow 150ms ease, border-color 150ms ease, top var(--pt-move) var(--pt-ease-out), left var(--pt-move) var(--pt-ease-out), height var(--pt-move) var(--pt-ease-out), transform 120ms ease;
+}
+
+.pt-link {
+  transition: stroke 200ms ease, d var(--pt-move) var(--pt-ease-out);
+}
+
+.pt-handle {
+  transition: cy var(--pt-move) var(--pt-ease-out), cx var(--pt-move) var(--pt-ease-out);
+}
+
+/* Something new: it settles into its list. Forms open the same way. */
+.pt-row--item,
+.pt-form {
+  animation: pt-rise 260ms var(--pt-ease-out) both;
+}
+
+/* Press feedback: the control answers the finger straight away. */
+.pt-button,
+.pt-round-btn,
+.pt-sec__btn,
+.pt-summary__row,
+.pt-summary__all,
+.pt-viewtoggle button,
+.pt-icon-btn {
+  transition-property: background-color, color, box-shadow, border-color, transform;
+  transition-duration: 120ms;
+  transition-timing-function: ease;
+}
+
+.pt-button:active:not(:disabled),
+.pt-round-btn:active:not(:disabled),
+.pt-sec__btn:active,
+.pt-summary__all:active,
+.pt-icon-btn:active {
+  transform: scale(0.96);
+}
+
+.pt-summary__row:active,
+button.pt-node:active {
+  transform: scale(0.985);
+}
+
+/* The switch knob overshoots a little, like a physical toggle. */
+.pt-switch::after {
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-drawer,
+  .pt-drawer .pt-sec,
+  .pt-layer .pt-sec,
+  .pt-row--item,
+  .pt-form,
+  .is-leaving {
+    animation: none !important;
+  }
+
+  .pt-node,
+  .pt-link,
+  .pt-handle {
+    transition: none;
+  }
+
+  .pt-button:active,
+  .pt-round-btn:active,
+  .pt-summary__row:active,
+  button.pt-node:active {
+    transform: none;
+  }
+}

@@ -10,6 +10,7 @@ import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
+import { useExit } from './motion';
 import { ViewSettings } from './ViewSettings';
 import { loadPrefs, savePrefs, type ViewPrefs } from './viewPrefs';
 import { MinionPanel, type CaraCanvas, type CaraRecord } from './Minion';
@@ -540,6 +541,10 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
   };
 
   const inlineTitle = !patient || !inline ? '' : inline.kind === 'patient' ? patient.name : inline.kind === 'eoc' ? patient.eocs.find((e) => e.id === inline.eocId)?.title ?? '' : patient.eocs.find((e) => e.id === inline.eocId)?.touchpoints.find((t) => t.id === inline.tpId)?.title ?? '';
+  // Panels animate out: each keeps what it showed until it has gone.
+  const [caraShown, caraLeaving] = useExit(minionOpen && access.cara);
+  const [drawerShown, drawerLeaving] = useExit(drawer && drawerDoc && patient ? { id: drawer, doc: drawerDoc, patient } : null);
+  const [layerShown, layerLeaving] = useExit(patient && inline && inlineDoc && inlineRef ? { patient, ref: inlineRef, doc: inlineDoc, title: inlineTitle } : null);
 
   const layerOpen = !!(patient && inline && inlineDoc && inlineRef);
   // The layer takes focus when it opens, so Esc closes it.
@@ -757,28 +762,29 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                 hideClosed={prefs.hideClosed}
                 onCustomise={() => setViewOpen(true)}
               />
-              {drawer && drawerDoc && (
+              {drawerShown && (
                 <aside
-                  className="pt-drawer"
-                  key={drawer}
+                  className={`pt-drawer${drawerLeaving ? ' is-leaving' : ''}`}
+                  key={drawerShown.id}
+                  aria-hidden={drawerLeaving || undefined}
                   role="complementary"
-                  aria-label={`${DRAWERS[drawer].title} drawer`}
+                  aria-label={`${DRAWERS[drawerShown.id].title} drawer`}
                   style={minionOpen && panelCover ? { right: panelCover } : undefined}
                 >
                   <RecordView
                     variant="drawer"
-                    only={DRAWERS[drawer].ids}
-                    drawerTitle={DRAWERS[drawer].title}
-                    patient={patient}
+                    only={DRAWERS[drawerShown.id].ids}
+                    drawerTitle={DRAWERS[drawerShown.id].title}
+                    patient={drawerShown.patient}
                     record={{ kind: 'patient' }}
-                    doc={forAccess(drawerDoc, access)}
+                    doc={forAccess(drawerShown.doc, access)}
                     prescribe={access.prescribe}
                     now={now}
                     readOnly={!owned}
-                    onDoc={(fn) => setDocs((d) => ({ ...d, [drawerDoc.key]: fn(d[drawerDoc.key] ?? drawerDoc) }))}
-                    onUpdateEoc={(eid, patch) => updateEoc(patient.id, eid, patch)}
-                    onUpdateTp={(eid, tid, patch) => updateTp(patient.id, eid, tid, patch)}
-                    onUpdatePatient={(patch) => update(patient.id, () => patch)}
+                    onDoc={(fn) => setDocs((d) => ({ ...d, [drawerShown.doc.key]: fn(d[drawerShown.doc.key] ?? drawerShown.doc) }))}
+                    onUpdateEoc={(eid, patch) => updateEoc(drawerShown.patient.id, eid, patch)}
+                    onUpdateTp={(eid, tid, patch) => updateTp(drawerShown.patient.id, eid, tid, patch)}
+                    onUpdatePatient={(patch) => update(drawerShown.patient.id, () => patch)}
                     onOpen={openRecord}
                     onBack={() => setDrawer(null)}
                     caraFocus={minionOpen ? caraFocus : null}
@@ -792,21 +798,21 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
 
 
       {/* ---------------- an episode, touchpoint or record: a second layer over the window ---------------- */}
-      {patient && inline && inlineDoc && inlineRef && (
-        <div className="pt-layer" key={inlineDoc.key} style={minionOpen && panelCover ? { right: panelCover } : undefined} role="dialog" aria-label={`${inlineTitle} details`} tabIndex={-1} ref={layerRef}
+      {layerShown && (
+        <div className={`pt-layer${layerLeaving ? ' is-leaving' : ''}`} key={layerShown.doc.key} aria-hidden={layerLeaving || undefined} style={minionOpen && panelCover ? { right: panelCover } : undefined} role="dialog" aria-label={`${layerShown.title} details`} tabIndex={-1} ref={layerRef}
           onKeyDown={(e) => e.key === 'Escape' && e.target === e.currentTarget && setInline(null)}>
           <RecordView
             variant="layer"
-            patient={patient}
-            record={inlineRef}
-            doc={forAccess(inlineDoc, access)}
+            patient={layerShown.patient}
+            record={layerShown.ref}
+            doc={forAccess(layerShown.doc, access)}
             prescribe={access.prescribe}
             now={now}
             readOnly={!owned}
-            onDoc={(fn) => setDocs((d) => ({ ...d, [inlineDoc.key]: fn(d[inlineDoc.key] ?? inlineDoc) }))}
-            onUpdateEoc={(eid, patch) => updateEoc(patient.id, eid, patch)}
-            onUpdateTp={(eid, tid, patch) => updateTp(patient.id, eid, tid, patch)}
-            onUpdatePatient={(patch) => update(patient.id, () => patch)}
+            onDoc={(fn) => setDocs((d) => ({ ...d, [layerShown.doc.key]: fn(d[layerShown.doc.key] ?? layerShown.doc) }))}
+            onUpdateEoc={(eid, patch) => updateEoc(layerShown.patient.id, eid, patch)}
+            onUpdateTp={(eid, tid, patch) => updateTp(layerShown.patient.id, eid, tid, patch)}
+            onUpdatePatient={(patch) => update(layerShown.patient.id, () => patch)}
             onOpen={openRecord}
             onBack={() => setInline(null)}
             barHandlers={dragHandlers}
@@ -861,8 +867,9 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
         />
       )}
     </div>
-      {minionOpen && access.cara && (
+      {caraShown && (
         <MinionPanel
+          leaving={caraLeaving}
           key={patient?.id ?? 'none'}
           patient={patient}
           readOnly={!owned}

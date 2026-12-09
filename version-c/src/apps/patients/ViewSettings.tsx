@@ -4,6 +4,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { IconSliders } from './icons';
+import { EXIT_MS, useExit } from './motion';
 import { DEFAULT_PREFS, isDefault, SUMMARY_LINES, type ViewPrefs } from './viewPrefs';
 
 interface Props {
@@ -24,6 +25,7 @@ export function ViewSettings({ prefs, onChange, lines, closed, open, onOpenChang
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [wasOpen, setWasOpen] = useState(open);
+  const [panelShown, panelLeaving] = useExit(open, Math.min(EXIT_MS, 120));
 
   useEffect(() => {
     if (open) panel.current?.querySelector<HTMLElement>('input')?.focus();
@@ -61,11 +63,12 @@ export function ViewSettings({ prefs, onChange, lines, closed, open, onOpenChang
         <IconSliders size={18} />
         {hiddenCount > 0 && <span className="pt-viewset__badge" aria-hidden="true">{hiddenCount}</span>}
       </button>
-      {open && (
+      {panelShown && (
         <div
           ref={panel}
           id={id}
-          className="pt-menu pt-menu--right pt-viewset__panel"
+          className={`pt-menu pt-menu--right pt-viewset__panel${panelLeaving ? ' is-leaving' : ''}`}
+          aria-hidden={panelLeaving || undefined}
           role="dialog"
           aria-label="Customise view"
           onKeyDown={(e) => {
