@@ -5,7 +5,7 @@ import { PatientsApp } from './PatientsApp';
 
 function setup(role: Role) {
   const user = userEvent.setup();
-  render(<PatientsApp dragHandlers={{}} onClose={() => {}} role={role} />);
+  render(<PatientsApp dragHandlers={{}} onClose={() => {}} role={role} initialView="map" />);
   const canvas = screen.getByRole('region', { name: 'Charlotte Mitchell canvas' });
   const summary = within(screen.getByRole('region', { name: 'Person summary' }));
   return { user, canvas, summary };

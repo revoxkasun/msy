@@ -10,6 +10,8 @@ import type { Role } from '../../os/roles';
 import { isMine, seedPatients, SPECIALTY_LABEL, type EOC, type Patient, type Touchpoint, emptyProfile, PEOPLE } from './data';
 import { eocDoc, newId, patientDoc, recordKey, today, tpDoc, type RecordDoc, type RecordRef } from './records';
 import { RecordView } from './RecordView';
+import { TilesView } from './TilesView';
+import { emptyTileData, loadLayout, saveLayout, type Layout, type TileData } from './tiles';
 import { MinionPanel, type CaraCanvas, type CaraRecord } from './Minion';
 import { applyEdit } from './recordEdits';
 import type { Draft } from './minion';
@@ -37,6 +39,8 @@ interface Props {
   onMaximize?: () => void;
   /** What the person does: the canvas, record and Cara show what that role needs. */
   role?: Role;
+  /** Tiles (the default) or the map of episodes and touchpoints. */
+  initialView?: 'tiles' | 'map';
 }
 
 /** Time a refresh takes in the demo. */
@@ -224,8 +228,20 @@ const DRAWERS: Record<string, { title: string; ids: string[] }> = {
 };
 const drawerFor = (section: string) => Object.keys(DRAWERS).find((k) => DRAWERS[k].ids.includes(section)) ?? null;
 
-export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize, role }: Props) {
+export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximize, role, initialView = 'tiles' }: Props) {
   const access = useMemo(() => accessFor(role), [role]);
+  // Tiles is the main layout; the map shows every episode and touchpoint at once.
+  const [view, setView] = useState<'tiles' | 'map'>(initialView);
+  const [layout, setLayout] = useState<Layout>(() => loadLayout(access.role));
+  useEffect(() => setLayout(loadLayout(access.role)), [access.role]);
+  const changeLayout = (fn: (l: Layout) => Layout) =>
+    setLayout((l) => {
+      const next = fn(l);
+      saveLayout(access.role, next);
+      return next;
+    });
+  const [tileData, setTileData] = useState<Record<string, TileData>>({});
+  const [customising, setCustomising] = useState(false);
   const now = useNow(15_000).getTime();
   const [patients, setPatients] = useState<Patient[]>(seedPatients);
   const [selectedId, setSelectedId] = useState<string | null>('amara');
@@ -468,7 +484,11 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
       later(() => setCaraGlow((g) => (g === e.id ? null : g)), 2600);
       showToast(`${e.title} opened`);
     },
-    working: setCaraWorking,
+    working: (on) => {
+      // Cara works on the map, so the person can watch her.
+      if (on) setView('map');
+      setCaraWorking(on);
+    },
     add: (d) => {
       if (!patient) return;
       const eoc = patient.eocs.find((x) => x.id === d.eocId);
@@ -708,6 +728,14 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                   </div>
                 </div>
                 <div className="pt-header__actions">
+                  <div className="pt-viewtoggle" role="group" aria-label="View">
+                    <button type="button" className={view === 'tiles' ? 'is-on' : undefined} aria-pressed={view === 'tiles'} onClick={() => setView('tiles')}>
+                      Tiles
+                    </button>
+                    <button type="button" className={view === 'map' ? 'is-on' : undefined} aria-pressed={view === 'map'} onClick={() => setView('map')}>
+                      Map
+                    </button>
+                  </div>
                   <MenuButton label="Export" items={exportItems} align="right" className="pt-round-btn">
                     <IconExport size={18} />
                   </MenuButton>
@@ -715,6 +743,24 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
               </div>
             </header>
 
+              {view === 'tiles' ? (
+                <TilesView
+                  patient={patient}
+                  profile={forAccess(docs[recordKey(patient.id, { kind: 'patient' })] ?? patientDoc(patient), access)}
+                  access={access}
+                  readOnly={!owned}
+                  layout={layout}
+                  onLayout={changeLayout}
+                  data={tileData[patient.id] ?? emptyTileData()}
+                  onData={(fn) => setTileData((t) => ({ ...t, [patient.id]: fn(t[patient.id] ?? emptyTileData()) }))}
+                  customising={customising}
+                  onCustomising={setCustomising}
+                  onOpenRecord={openRecord}
+                  onOpenDrawer={openDrawer}
+                  onShowMap={() => setView('map')}
+                  onToast={showToast}
+                />
+              ) : (
               <PatientCanvas
                 patient={!access.episodes ? { ...patient, eocs: [] } : caraOpenFor(minionOpen) && caraGhostEoc ? { ...patient, eocs: [caraGhostEoc, ...patient.eocs] } : patient}
                 ghostEocId={caraOpenFor(minionOpen) ? caraGhostEoc?.id ?? null : null}
@@ -735,6 +781,7 @@ export function PatientsApp({ dragHandlers, onClose, maximized = false, onMaximi
                 rightInset={caraOpenFor(minionOpen) ? panelCover : 0}
                 onAdd={owned ? addFromCanvas : undefined}
               />
+              )}
               {drawer && drawerDoc && (
                 <aside
                   className="pt-drawer"
