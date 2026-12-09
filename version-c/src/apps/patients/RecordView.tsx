@@ -272,6 +272,61 @@ function AddItemForm({ onAdd, onCancel, sectionTitle }: { onAdd: (title: string,
   );
 }
 
+const RELATIONS = ['Wife', 'Husband', 'Partner', 'Daughter', 'Son', 'Mother', 'Father', 'Sister', 'Brother', 'Carer', 'Guardian', 'Friend', 'Other'];
+
+/** A person to call about the patient: who they are to them, their number, and whether they're next of kin. */
+function ContactForm({ onAdd, onCancel }: { onAdd: (c: { name: string; relation: string; phone: string; kin: boolean }) => void; onCancel: () => void }) {
+  const [name, setName] = useState('');
+  const [relation, setRelation] = useState('');
+  const [phone, setPhone] = useState('');
+  const [kin, setKin] = useState(false);
+  const [tried, setTried] = useState(false);
+  const digits = phone.replace(/\D/g, '');
+  const phoneOk = digits.length >= 8 && digits.length <= 12;
+  const ok = name.trim() && relation && phoneOk;
+  return (
+    <form
+      className="pt-form pt-row pt-contact-form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (ok) onAdd({ name: name.trim(), relation, phone: phone.trim(), kin });
+      }}
+      onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancel())}
+    >
+      <Field label="Name">
+        <input className="pt-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Emily Mitchell" autoComplete="off" autoFocus aria-invalid={tried && !name.trim()} />
+      </Field>
+      <div className="pt-form__row">
+        <Field label="Relationship">
+          <select className="pt-input" value={relation} onChange={(e) => setRelation(e.target.value)} aria-invalid={tried && !relation}>
+            <option value="" disabled>
+              Choose…
+            </option>
+            {RELATIONS.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Phone">
+          <input className="pt-input" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="04xx xxx xxx" autoComplete="off" aria-invalid={tried && !phoneOk} />
+        </Field>
+      </div>
+      <label className="pt-check-row">
+        <input type="checkbox" className="pt-check" checked={kin} onChange={(e) => setKin(e.target.checked)} />
+        Next of kin
+      </label>
+      {tried && !ok && (
+        <p className="pt-form__error" role="alert">
+          {!name.trim() ? 'Add their name.' : !relation ? 'Choose how they’re related.' : 'Add a phone number with 8 to 12 digits.'}
+        </p>
+      )}
+      <FormButtons onCancel={onCancel} save="Add contact" />
+    </form>
+  );
+}
+
 /* ---------------- the page ---------------- */
 
 export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdateEoc, onUpdateTp, onUpdatePatient, onOpen, variant = 'page', onBack, only, drawerTitle, chrome, actions, caraFocus = null, changed = null, barHandlers, prescribe = true }: Props) {
@@ -1010,7 +1065,18 @@ export function RecordView({ patient, record, doc, now, readOnly, onDoc, onUpdat
                 }}
               />
             )}
-            {isEditing && !SCRIPT_SECTIONS.includes(s.id) && s.id !== 'files' && (
+            {isEditing && s.id === 'contacts' && (
+              <ContactForm
+                onCancel={stop}
+                onAdd={(c) => {
+                  const next: ListItem = { id: newId(), title: c.name, detail: `${c.relation} · ${c.phone}`, date: c.relation, ...(c.kin ? { tag: 'Next of kin', tone: 'blue' as Tone } : {}) };
+                  // One next of kin: the new one takes over.
+                  setItems(s.id, (items) => [next, ...items.map((x) => (c.kin && x.tag === 'Next of kin' ? { ...x, tag: undefined, tone: undefined } : x))], [c.kin ? 'Added next of kin' : 'Added a contact', c.name]);
+                  stop();
+                }}
+              />
+            )}
+            {isEditing && !SCRIPT_SECTIONS.includes(s.id) && s.id !== 'files' && s.id !== 'contacts' && (
               <AddItemForm
                 sectionTitle={s.title}
                 onCancel={stop}

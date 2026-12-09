@@ -4532,3 +4532,13 @@ button.pt-crumb:hover {
 .pt-summary__hidden:hover {
   text-decoration: underline;
 }
+
+.pt-contact-form .pt-input[aria-invalid='true'] {
+  border-color: var(--pt-bad);
+}
+
+.pt-form__error {
+  margin: 0;
+  color: var(--pt-bad);
+  font-size: 12.5px;
+}

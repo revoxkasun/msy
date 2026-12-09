@@ -58,3 +58,32 @@ describe('Customise view', () => {
     expect(screen.getByRole('switch', { name: 'Notes' })).toBeInTheDocument();
   });
 });
+
+describe('Adding a contact', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('adds a contact with a name, relationship, phone and next of kin', async () => {
+    const { user } = setup();
+    await user.click(summary().getByRole('button', { name: /^Contacts & addresses: / }));
+    const drawer = within(screen.getByRole('complementary', { name: 'Contacts & addresses drawer' }));
+    await user.click(drawer.getByRole('button', { name: 'Add to Additional contacts' }));
+
+    // Nothing is added until it's complete.
+    await user.click(drawer.getByRole('button', { name: 'Add contact' }));
+    expect(drawer.getByRole('alert')).toHaveTextContent('Add their name.');
+    await user.type(drawer.getByRole('textbox', { name: 'Name' }), 'Tom Mitchell');
+    await user.selectOptions(drawer.getByRole('combobox', { name: 'Relationship' }), 'Son');
+    await user.type(drawer.getByRole('textbox', { name: 'Phone' }), '123');
+    await user.click(drawer.getByRole('button', { name: 'Add contact' }));
+    expect(drawer.getByRole('alert')).toHaveTextContent('8 to 12 digits');
+    await user.clear(drawer.getByRole('textbox', { name: 'Phone' }));
+    await user.type(drawer.getByRole('textbox', { name: 'Phone' }), '0412 345 678');
+    await user.click(drawer.getByRole('checkbox', { name: 'Next of kin' }));
+    await user.click(drawer.getByRole('button', { name: 'Add contact' }));
+
+    expect(drawer.getByText('Son · 0412 345 678')).toBeInTheDocument();
+    // The new next of kin takes over, and the summary follows.
+    expect(drawer.getAllByText('Next of kin')).toHaveLength(1);
+    expect(summary().getByRole('button', { name: 'Contacts & addresses: Tom Mitchell, son. Open' })).toBeInTheDocument();
+  });
+});
