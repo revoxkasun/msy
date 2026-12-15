@@ -1705,11 +1705,20 @@ button.account-tile:hover {
   height: 22px;
 }
 
-/* Hover the tile (its hover variant) or focus either control to reveal it. */
+/* Hover the tile (its hover variant) or keyboard-focus either control to reveal
+   it. Only one × at a time: focus from a mouse click doesn't count, and while
+   the pointer is over a tile, a focused tile elsewhere hides its ×. */
 .account-grid__item:hover .account-dismiss,
-.account-grid__item:focus-within .account-dismiss {
+.account-grid__item:has(:focus-visible) .account-dismiss {
   opacity: 1;
   pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .account-grid__page:has(.account-grid__item:hover) .account-grid__item:not(:hover) .account-dismiss {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .account-grid__item:hover .account-tile {
