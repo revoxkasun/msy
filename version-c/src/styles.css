@@ -1338,8 +1338,8 @@ button.account-tile:hover {
 .account-trigger-d__avatar {
   width: 24px;
   height: 24px;
-  /* A soft dark ring, no white gap. */
-  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.25);
+  /* No ring: a subtle dark drop shadow lifts it off the wallpaper. */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), 0 0 1px rgba(0, 0, 0, 0.18);
   overflow: hidden;
 }
 
