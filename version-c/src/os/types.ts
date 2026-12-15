@@ -79,7 +79,7 @@ export const DEFAULT_SETTINGS: DeviceSettings = {
 };
 
 /** Status Bar surfaces. Only one is open at a time. */
-export type Surface = 'quick-settings' | 'action-hub' | 'notifications' | 'account-menu' | 'role-menu';
+export type Surface = 'quick-settings' | 'action-hub' | 'notifications' | 'account-menu';
 
 export interface Toast {
   id: number;
