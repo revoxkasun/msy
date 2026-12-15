@@ -57,6 +57,8 @@ Shared cards are read-only: their records are view only, and they cannot be rena
 
 ## Deploy (Vercel)
 
+Live at https://version-c-nu.vercel.app/ (deploys from `main`).
+
 This folder is its own Vercel project. In Vercel: **Add New → Project**, import
 this repository, set **Root Directory** to `version-c`, then deploy. Vercel
 detects Vite: build command `npm run build`, output directory `dist`. The A/B/C
