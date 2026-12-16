@@ -731,6 +731,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
       {confirm?.kind === 'empty' && (
         <Dialog
           title="Empty Trash Bin?"
+          body={`${plural(items.length, 'item')} will be deleted permanently, including items other people trashed.`}
           onCancel={() => setConfirm(null)}
           actions={
             <button
@@ -747,11 +748,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
               Empty Trash Bin
             </button>
           }
-        >
-          <p className="tb-dialog__body">
-            {plural(items.length, 'item')} will be deleted permanently, including items other people trashed.
-          </p>
-        </Dialog>
+        />
       )}
     </div>
   );
@@ -1019,7 +1016,7 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
 }
 
 /** A dialog inside the window: the window dims behind it; the desktop doesn't. */
-function Dialog({ title, children, actions, onCancel, initial }: { title: string; children: ReactNode; actions: ReactNode; onCancel: () => void; initial?: string }) {
+function Dialog({ title, body, children, actions, onCancel, initial }: { title: string; body: string; children?: ReactNode; actions: ReactNode; onCancel: () => void; initial?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -1034,6 +1031,7 @@ function Dialog({ title, children, actions, onCancel, initial }: { title: string
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="tb-dialog-title"
+        aria-describedby="tb-dialog-body"
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.stopPropagation();
@@ -1047,13 +1045,18 @@ function Dialog({ title, children, actions, onCancel, initial }: { title: string
           }
         }}
       >
-        <h2 id="tb-dialog-title">{title}</h2>
+        <div className="tb-dialog__header">
+          <h2 id="tb-dialog-title">{title}</h2>
+          <p className="tb-dialog__body" id="tb-dialog-body">
+            {body}
+          </p>
+        </div>
         {children}
         <div className="tb-dialog__actions">
-          {actions}
           <button type="button" className="tb-dialog__btn" onClick={onCancel}>
             Cancel
           </button>
+          {actions}
         </div>
       </div>
     </div>
@@ -1065,6 +1068,11 @@ function RestoreDialog({ items, onCancel, onConfirm }: { items: TrashItem[]; onC
   return (
     <Dialog
       title={`Restore ${plural(items.length, 'item')}?`}
+      body={
+        shared > 0
+          ? `You have ${plural(shared, 'shared item')} in Trash. Restoring ${shared === 1 ? 'it' : 'them'} will make ${shared === 1 ? 'it' : 'them'} visible to collaborators again.`
+          : `${items.length === 1 ? 'It goes' : 'They go'} back to ${items.length === 1 ? 'its' : 'their'} original location.`
+      }
       onCancel={onCancel}
       initial=".tb-dialog__btn--blue"
       actions={
@@ -1072,13 +1080,7 @@ function RestoreDialog({ items, onCancel, onConfirm }: { items: TrashItem[]; onC
           Restore
         </button>
       }
-    >
-      <p className="tb-dialog__body">
-        {shared > 0
-          ? `You have ${plural(shared, 'shared item')} in Trash. Restoring ${shared === 1 ? 'it' : 'them'} will make ${shared === 1 ? 'it' : 'them'} visible to collaborators again.`
-          : `${items.length === 1 ? 'It goes' : 'They go'} back to ${items.length === 1 ? 'its' : 'their'} original location.`}
-      </p>
-    </Dialog>
+    />
   );
 }
 
@@ -1090,6 +1092,11 @@ function RemoveDialog({ items, onCancel, onConfirm }: { items: TrashItem[]; onCa
   return (
     <Dialog
       title="Are you sure?"
+      body={
+        shared
+          ? 'Shared files will be removed from your view and collaborators view. To proceed you have to first mention the reason to delete it.'
+          : `${items.length === 1 ? `“${items[0].name}” will be` : `${items.length} items will be`} deleted permanently. To proceed you have to first mention the reason to delete it.`
+      }
       onCancel={onCancel}
       initial="textarea"
       actions={
@@ -1098,11 +1105,6 @@ function RemoveDialog({ items, onCancel, onConfirm }: { items: TrashItem[]; onCa
         </button>
       }
     >
-      <p className="tb-dialog__body">
-        {shared
-          ? 'Shared files will be removed from your view and collaborators view. To proceed you have to first mention the reason to delete it.'
-          : `${items.length === 1 ? `“${items[0].name}” will be` : `${items.length} items will be`} deleted permanently. To proceed you have to first mention the reason to delete it.`}
-      </p>
       <label className="tb-note">
         <span className="tb-note__label">
           Note<span aria-hidden="true">*</span>
