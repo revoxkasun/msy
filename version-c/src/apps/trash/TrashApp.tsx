@@ -233,6 +233,14 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   const single = selectedItems.length === 1 ? selectedItems[0] : null;
   const multi = selectedItems.length > 1;
   const snapshot = items.find((i) => i.id === snapshotId) ?? null;
+  // The details panel animates in once, when it first appears, and out when it goes. Choosing another
+  // item only swaps what it shows: no motion for something done this often.
+  const [lastPanel, setLastPanel] = useState<TrashItem | null>(null);
+  useEffect(() => {
+    if (single) setLastPanel(single);
+  }, [single]);
+  const panelItem = single ?? lastPanel;
+  const panelLeaving = !single && !!lastPanel;
   const filtering = by !== 'everyone' || apps.size > 0 || tags.size > 0 || query.trim() !== '';
   const totalSize = items.reduce((n, i) => n + i.size, 0);
   const lastTrashed = items.length ? Math.max(...items.map((i) => i.trashedAt)) : 0;
@@ -684,14 +692,15 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
       </main>
 
       {/* ---------------- details (one click) ---------------- */}
-      {single && (
+      {panelItem && (
         <Details
-          key={single.id}
-          item={single}
+          item={panelItem}
+          leaving={panelLeaving}
+          onExited={() => setLastPanel(null)}
           onClose={() => setSelected([])}
-          onOpen={() => setSnapshotId(single.id)}
-          onRestore={() => restoreNow([single])}
-          onRemove={() => askRemove([single])}
+          onOpen={() => setSnapshotId(panelItem.id)}
+          onRestore={() => restoreNow([panelItem])}
+          onRemove={() => askRemove([panelItem])}
         />
       )}
 
@@ -799,13 +808,46 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
   );
 }
 
-function Details({ item, onClose, onOpen, onRestore, onRemove }: { item: TrashItem; onClose: () => void; onOpen: () => void; onRestore: () => void; onRemove: () => void }) {
+/** Matches the exit animation in trash.css (.tb-details.is-leaving). */
+const PANEL_EXIT_MS = 150;
+
+function Details({
+  item,
+  leaving,
+  onExited,
+  onClose,
+  onOpen,
+  onRestore,
+  onRemove,
+}: {
+  item: TrashItem;
+  leaving: boolean;
+  onExited: () => void;
+  onClose: () => void;
+  onOpen: () => void;
+  onRestore: () => void;
+  onRemove: () => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // A new item starts at the top; the panel itself stays put.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [item.id]);
+  // Unmount once the exit has played (a timer, so reduced motion and test environments still finish).
+  const exited = useRef(onExited);
+  exited.current = onExited;
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => exited.current(), PANEL_EXIT_MS);
+    return () => clearTimeout(t);
+  }, [leaving]);
   const peopleTitle = item.kind === 'chat' ? 'Members' : item.kind === 'task' ? 'Assigned to' : 'Shared with';
   const others = item.people.filter((p) => !isMe(p)).length;
   return (
     <aside
-      className="tb-details"
+      className={`tb-details${leaving ? ' is-leaving' : ''}`}
       aria-label={`${item.name} details`}
+      aria-hidden={leaving || undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -819,7 +861,7 @@ function Details({ item, onClose, onOpen, onRestore, onRemove }: { item: TrashIt
           <IconClose />
         </button>
       </header>
-      <div className="tb-details__scroll">
+      <div className="tb-details__scroll" ref={scrollRef}>
         <Section>
           {item.app !== 'files' && <AppChip app={item.app} />}
           <button type="button" className={`tb-details__preview tb-details__preview--${item.kind}`} aria-label={`Open a read-only preview of ${item.name}`} tabIndex={-1} onClick={onOpen}>

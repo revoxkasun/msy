@@ -39,6 +39,17 @@ describe('Trash Bin', () => {
     expect(screen.queryByRole('complementary', { name: /details/ })).not.toBeInTheDocument();
   });
 
+  it('keeps one details panel while the selection changes, swapping only its content', async () => {
+    const { user } = setup();
+    await user.click(item(/^Login activity/));
+    const panel = screen.getByRole('complementary', { name: 'Login activity details' });
+    await user.click(item(/^Review Q3/));
+    // Same element, new content: nothing remounts, so nothing animates in again.
+    expect(screen.getByRole('complementary', { name: 'Review Q3 details' })).toBe(panel);
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('complementary', { name: /details$/ })).toBe(panel);
+  });
+
   it('a chat shows members, the reason and where it came from', async () => {
     const { user } = setup();
     await user.click(item(/^Sydney chat/));

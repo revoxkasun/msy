@@ -946,13 +946,28 @@
   width: 285px;
   border-left: 1px solid var(--tb-line);
   background: #fbfbfc;
-  animation: tb-slide 260ms var(--tb-ease);
+  /* Enters once, when it first appears: a short ease-out slide and fade. Changing the selected
+     item swaps the content in place with no animation. */
+  animation: tb-panel-in 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-@keyframes tb-slide {
+/* Leaves quicker and subtler than it came in (matches PANEL_EXIT_MS). */
+.tb-details.is-leaving {
+  pointer-events: none;
+  animation: tb-panel-out 150ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+@keyframes tb-panel-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(12px);
+  }
+}
+
+@keyframes tb-panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(8px);
   }
 }
 
