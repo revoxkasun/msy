@@ -48,7 +48,8 @@ const os = new OSController({
 });
 
 const APPS: AppId[] = ['workspace', 'mail', 'messages', 'files', 'patients', 'trash'];
-const startApp = params.get('app') as AppId | null;
+// ?app=trash, or <html data-start-app="trash"> where the page can't take a query string (a hosted preview).
+const startApp = (params.get('app') ?? document.documentElement.dataset.startApp ?? null) as AppId | null;
 if (startApp && APPS.includes(startApp)) os.openApp(startApp);
 
 createRoot(document.getElementById('root')!).render(
