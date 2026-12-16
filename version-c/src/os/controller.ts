@@ -94,12 +94,22 @@ function patientsWindowFrame() {
   return { x: Math.max(0, Math.round((vw - width) / 2)), y: 74, width, height };
 }
 
+/** The Trash Bin opens as in the design (1211 × 638), centred. */
+function trashWindowFrame() {
+  const vw = typeof window === 'undefined' ? 1440 : window.innerWidth;
+  const vh = typeof window === 'undefined' ? 900 : window.innerHeight;
+  const width = Math.max(820, Math.min(1211, vw - 120));
+  const height = Math.max(480, Math.min(638, vh - 190));
+  return { x: Math.max(0, Math.round((vw - width) / 2)), y: 62, width, height };
+}
+
 const APP_TITLES: Record<AppId, string> = {
   workspace: 'Workspace',
   mail: 'Mail',
   messages: 'Messages',
   files: 'Files',
   patients: 'Patients',
+  trash: 'Trash Bin',
 };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -600,7 +610,7 @@ export class OSController {
       height: 340,
       z,
       text: '',
-      ...(appId === 'patients' ? patientsWindowFrame() : {}),
+      ...(appId === 'patients' ? patientsWindowFrame() : appId === 'trash' ? trashWindowFrame() : {}),
     };
     this.set({ windows: [...this.state.windows, win] });
   }

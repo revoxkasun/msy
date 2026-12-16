@@ -1,5 +1,7 @@
 import { assets } from '../os/assets';
 import type { AppId } from '../os/types';
+import { useSyncExternalStore } from 'react';
+import { trashStore } from '../apps/trash/data';
 
 interface DockProps {
   openApps: Set<AppId>;
@@ -24,6 +26,8 @@ function AppButton({ app, label, src, open, onOpen, badge }: { app: AppId; label
 
 export function Dock({ openApps, onOpen }: DockProps) {
   const [f1a, f1b, f3a, f3b, f2, f4] = assets.dock.folder;
+  const trashFull = useSyncExternalStore(trashStore.subscribe, trashStore.get).length > 0;
+  const trashOpen = openApps.has('trash');
   return (
     <nav className="dock" aria-label="Dock">
       <div className="dock__glass" aria-hidden="true" />
@@ -83,6 +87,10 @@ export function Dock({ openApps, onOpen }: DockProps) {
             </span>
           </button>
           <img className="dock__divider" src={assets.dock.divider} alt="" aria-hidden="true" />
+          <button type="button" className="dock-app dock-app--trash" aria-label={`Trash Bin${trashFull ? '' : ', empty'}${trashOpen ? ', open' : ''}`} onClick={() => onOpen('trash')}>
+            <img src={trashFull ? 'assets/trash/dock-trash.png' : 'assets/trash/trash-empty.png'} alt="" width={49} height={55} draggable={false} />
+            {trashOpen && <img className="dock-app__active" src={assets.dock.active} alt="" aria-hidden="true" />}
+          </button>
           <span className="dock-people">
             <button type="button" className="dock-person" aria-label="Contact, 5 new messages">
               <img src={assets.dock.person1} alt="" width={44} height={44} />

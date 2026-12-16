@@ -1,6 +1,7 @@
 import type { Role } from '../os/roles';
 import { useRef, type PointerEvent } from 'react';
 import { PatientsApp } from '../apps/patients/PatientsApp';
+import { TrashApp } from '../apps/trash/TrashApp';
 import type { AppWindow } from '../os/types';
 
 interface Props {
@@ -94,6 +95,15 @@ export function AppWindowView({ win, ownerName, role, onFocus, onMove, onResize,
   const dragHandlers = useWindowDrag(win, onMove);
   const frame = win.maximized ? { zIndex: 10 + win.z } : { left: win.x, top: win.y, width: win.width, height: win.height, zIndex: 10 + win.z };
   const resizable = onResize && !win.maximized;
+
+  if (win.appId === 'trash') {
+    return (
+      <section className={`app-window app-window--trash${win.maximized ? ' is-maximized' : ''}`} style={frame} aria-label={`${win.title} window`} data-window-id={win.id} onPointerDown={onFocus}>
+        <TrashApp dragHandlers={dragHandlers} onClose={onClose} maximized={!!win.maximized} onMaximize={onMaximize} />
+        {resizable && onResize && <ResizeHandles win={win} min={{ w: 820, h: 480 }} onResize={onResize} />}
+      </section>
+    );
+  }
 
   if (win.appId === 'patients') {
     return (
