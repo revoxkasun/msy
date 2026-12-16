@@ -4,6 +4,7 @@ import { App } from './App';
 import { seedAccounts } from './os/accounts';
 import { OSContext } from './os/context';
 import { OSController } from './os/controller';
+import type { AppId } from './os/types';
 import { createWebAuthnProvider, SimulatedPasskeyProvider, type PasskeyProvider } from './os/passkey';
 import './styles.css';
 
@@ -17,6 +18,7 @@ import './styles.css';
  *   ?incoming=0        no scripted incoming notifications
  *   ?passkey=webauthn  real platform passkey prompt (needs an auth server)
  *   ?recent=5          minutes after leaving in which switching back skips the passkey (0 = always ask)
+ *   ?app=trash         open an app on load (workspace, mail, messages, files, patients, trash)
  */
 const params = new URLSearchParams(location.search);
 const count = Number(params.get('accounts') ?? 10);
@@ -44,6 +46,10 @@ const os = new OSController({
     incomingNotifications: params.get('incoming') !== '0',
   },
 });
+
+const APPS: AppId[] = ['workspace', 'mail', 'messages', 'files', 'patients', 'trash'];
+const startApp = params.get('app') as AppId | null;
+if (startApp && APPS.includes(startApp)) os.openApp(startApp);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
