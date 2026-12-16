@@ -53,6 +53,16 @@ export interface TrashItem {
   summary?: string;
   messages?: ChatMessage[];
   messageCount?: number;
+  /** What a folder holds, shown in its snapshot. */
+  files?: FolderFile[];
+  /** "14 Mar, 10.02 am by you" */
+  createdLabel?: string;
+}
+
+export interface FolderFile {
+  name: string;
+  kind: 'pdf' | 'image' | 'doc';
+  thumb: string;
 }
 
 export const APP_LABEL: Record<TrashApp, string> = { nexus: 'Nexus', reports: 'Reports', calendar: 'Calendar', files: 'Files' };
@@ -78,6 +88,7 @@ export const seedTrash = (): TrashItem[] => [
     trashedAt: t('2026-05-02T16:12'), trashedLabel: 'Tue 2 May, 4.12 pm', updatedAt: t('2026-05-02T09:44'), updatedLabel: '2 May 9:44 AM',
     size: 1.4 * MB, location: 'Nexus › Chats', reason: 'Moved to the new handovers chat.', tags: ['important'],
     people: [PEOPLE.mark, PEOPLE.isabella, PEOPLE.noah, ME], messages: SYDNEY, messageCount: 128,
+    summary: '128 messages · 6 files', createdLabel: '14 Mar, 10.02 am by you',
   },
   {
     id: 'login-activity', name: 'Login activity', kind: 'report', app: 'reports', owner: PEOPLE.noah, trashedBy: PEOPLE.noah,
@@ -89,7 +100,13 @@ export const seedTrash = (): TrashItem[] => [
     id: 'intake-forms', name: 'Intake forms', kind: 'folder', app: 'calendar', thumb: 'folder', owner: PEOPLE.isabella, trashedBy: ME,
     trashedAt: t('2026-05-01T11:20'), trashedLabel: 'Mon 1 May, 11.20 am', updatedAt: t('2026-04-28T15:00'), updatedLabel: '28 Apr 3:00 PM',
     size: 1.2 * MB, location: 'Calendar › Clinic › Intake forms', reason: 'Replaced by the new intake forms folder.', tags: ['marketing'],
-    people: [PEOPLE.mark, PEOPLE.isabella, ME], summary: '8 files · 1.2 MB',
+    people: [PEOPLE.mark, PEOPLE.isabella, ME], summary: '4 files · 1.2 MB',
+    files: [
+      { name: 'Consent form.pdf', kind: 'pdf', thumb: 'assets/trash/legal-brief.png' },
+      { name: 'New patient details.pdf', kind: 'pdf', thumb: 'assets/trash/legal-structure.png' },
+      { name: 'Medical history.pdf', kind: 'pdf', thumb: 'assets/trash/legal-brief.png' },
+      { name: 'Privacy notice.pdf', kind: 'pdf', thumb: 'assets/trash/legal-brief.png' },
+    ],
   },
   {
     id: 'review-q3', name: 'Review Q3', kind: 'task', app: 'nexus', owner: PEOPLE.hayden, trashedBy: ME,
@@ -106,7 +123,13 @@ export const seedTrash = (): TrashItem[] => [
     id: 'trade-mark', name: 'Trade Mark Docs', kind: 'folder', app: 'files', thumb: 'folder', owner: PEOPLE.hayden, trashedBy: PEOPLE.hayden,
     trashedAt: t('2026-05-15T16:20'), trashedLabel: 'Mon 15 May, 4.20 pm', updatedAt: t('2026-05-15T16:20'), updatedLabel: '15 May 4:20 PM',
     size: 23.2 * MB, location: 'Files › Legal › Trade marks', reason: 'Filed with the registrar; copies kept by the firm.', tags: ['important', 'marketing'],
-    people: [PEOPLE.hayden, PEOPLE.mark, ME], summary: '14 files · 23.2 MB',
+    people: [PEOPLE.hayden, PEOPLE.mark, ME], summary: '4 files · 23.2 MB',
+    files: [
+      { name: 'Application.pdf', kind: 'pdf', thumb: 'assets/trash/legal-brief.png' },
+      { name: 'Brand guidelines.pdf', kind: 'pdf', thumb: 'assets/trash/legal-structure.png' },
+      { name: 'Filing fee receipt.jpeg', kind: 'image', thumb: 'assets/trash/receipt.jpg' },
+      { name: 'Registration certificate.pdf', kind: 'pdf', thumb: 'assets/trash/legal-brief.png' },
+    ],
   },
   {
     id: 'legal-brief', name: 'Legal Brief.pdf', kind: 'pdf', app: 'files', thumb: 'assets/trash/legal-brief.png', owner: PEOPLE.hayden, trashedBy: PEOPLE.hayden,
@@ -175,9 +198,23 @@ export const trashStore = {
     items = [];
     emit();
   },
-  /** Undo a restore. */
-  put(item: TrashItem) {
-    items = [...items.filter((i) => i.id !== item.id), item];
+  /** Several at once (a multi-selection). Returns what left, for Undo. */
+  restoreMany(ids: string[]) {
+    const out = items.filter((i) => ids.includes(i.id));
+    items = items.filter((i) => !ids.includes(i.id));
+    emit();
+    return out;
+  },
+  removeMany(ids: string[]) {
+    const out = items.filter((i) => ids.includes(i.id));
+    items = items.filter((i) => !ids.includes(i.id));
+    emit();
+    return out;
+  },
+  /** Undo: put items back. */
+  put(...back: TrashItem[]) {
+    const ids = back.map((b) => b.id);
+    items = [...items.filter((i) => !ids.includes(i.id)), ...back];
     emit();
   },
   /** Tests and the demo: back to the seeded items. */

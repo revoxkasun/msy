@@ -32,7 +32,8 @@ describe('Trash Bin', () => {
     expect(item(/^Login activity/)).toHaveAttribute('aria-selected', 'true');
     const panel = screen.getByRole('complementary', { name: 'Login activity details' });
     expect(within(panel).getByText('6 tiles · Runs daily at 8.00 am')).toBeInTheDocument();
-    expect(within(panel).getByText('Moved to Trash Bin')).toBeInTheDocument();
+    expect(within(panel).getByText('Report › Internal › Login activity')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Open preview' })).toBeInTheDocument();
     expect(within(panel).getAllByText('Noah Perera').length).toBeGreaterThan(0);
     await user.click(within(panel).getByRole('button', { name: 'Close details' }));
     expect(screen.queryByRole('complementary', { name: /details/ })).not.toBeInTheDocument();
@@ -53,7 +54,7 @@ describe('Trash Bin', () => {
     const snap = screen.getByRole('dialog', { name: 'Sydney chat, read-only snapshot' });
     expect(within(snap).getByText('Read-only snapshot')).toBeInTheDocument();
     expect(within(snap).getByText('Looks good to me.')).toBeInTheDocument();
-    expect(within(snap).getByText(/You moved this chat to Trash Bin on Tue 2 May/)).toBeInTheDocument();
+    expect(within(snap).getByText(/You moved this chat to the Trash Bin on Tue 2 May/)).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -73,23 +74,75 @@ describe('Trash Bin', () => {
     await user.click(item(/^Sydney chat/));
     await user.click(screen.getByRole('button', { name: 'Restore' }));
     expect(within(items()).queryByRole('option', { name: /^Sydney chat/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('“Sydney chat” restored to Nexus › Chats.');
+    expect(screen.getByRole('status')).toHaveTextContent('Restored “Sydney chat” to Nexus › Chats');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(item(/^Sydney chat/)).toBeInTheDocument();
   });
 
-  it('remove asks first, then deletes permanently', async () => {
+  it('remove asks for a note first, then removes; Undo puts it back', async () => {
     const { user } = setup();
-    await user.click(item(/^Receipt|^Adverse/));
+    await user.click(item(/^Adverse/));
     await user.click(screen.getByRole('button', { name: 'Remove' }));
-    const dlg = screen.getByRole('alertdialog', { name: /Delete “Adverse reaction receipt.jpeg” permanently/ });
+    let dlg = screen.getByRole('alertdialog', { name: 'Are you sure?' });
     await user.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     expect(item(/^Adverse/)).toBeInTheDocument();
     await user.click(item(/^Adverse/));
     await user.keyboard('{Delete}');
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    dlg = screen.getByRole('alertdialog', { name: 'Are you sure?' });
+    const go = within(dlg).getByRole('button', { name: 'Remove from Trash' });
+    expect(go).toBeDisabled();
+    await user.type(within(dlg).getByRole('textbox', { name: 'Note' }), 'Uploaded twice');
+    await user.click(go);
     expect(within(items()).queryByRole('option', { name: /^Adverse/ })).not.toBeInTheDocument();
     expect(trashStore.get()).toHaveLength(9);
+    expect(screen.getByRole('status')).toHaveTextContent('Removed “Adverse reaction receipt.jpeg” from the Trash Bin');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(trashStore.get()).toHaveLength(10);
+  });
+
+  it('selects several with ⌘-click and Shift-click, then restores them after asking', async () => {
+    const { user } = setup();
+    await user.click(item(/^Trade Mark Docs/));
+    await user.keyboard('{Shift>}');
+    await user.click(item(/^Login activity/));
+    await user.keyboard('{/Shift}');
+    await user.keyboard('{Meta>}');
+    await user.click(item(/^Employee Contract/));
+    await user.keyboard('{/Meta}');
+    const bar = screen.getByRole('toolbar', { name: '5 selected' });
+    expect(screen.queryByRole('complementary', { name: /details/ })).not.toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: 'Restore' }));
+    const dlg = screen.getByRole('alertdialog', { name: 'Restore 5 items?' });
+    expect(dlg).toHaveTextContent('You have 4 shared items in Trash.');
+    await user.click(within(dlg).getByRole('button', { name: 'Restore' }));
+    expect(trashStore.get()).toHaveLength(5);
+    expect(screen.getByRole('status')).toHaveTextContent('Restored 5 items to their original locations');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(trashStore.get()).toHaveLength(10);
+  });
+
+  it('⌘A selects everything; Esc clears the selection', async () => {
+    const { user } = setup();
+    await user.click(item(/^Trade Mark Docs/));
+    await user.keyboard('{Meta>}a{/Meta}');
+    expect(screen.getByRole('toolbar', { name: '10 selected' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(within(items()).getAllByRole('option').some((o) => o.getAttribute('aria-selected') === 'true')).toBe(false);
+  });
+
+  it('shows how many items and how much space in the footer', () => {
+    setup();
+    expect(screen.getByText(/^Last trashed /)).toBeInTheDocument();
+    expect(screen.getByText('10 items • 269.8 MB')).toBeInTheDocument();
+  });
+
+  it('a folder snapshot shows its files', async () => {
+    const { user } = setup();
+    await user.dblClick(item(/^Trade Mark Docs/));
+    const snap = screen.getByRole('dialog', { name: 'Trade Mark Docs, read-only snapshot' });
+    expect(within(snap).getByText('Files · 3 people · 4 items')).toBeInTheDocument();
+    expect(within(within(snap).getByRole('list', { name: 'Files in Trade Mark Docs' })).getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('empty clears everything and shows the empty state', async () => {

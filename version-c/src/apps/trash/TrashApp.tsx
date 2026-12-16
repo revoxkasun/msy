@@ -1,5 +1,5 @@
 import './trash.css';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { assets } from '../../os/assets';
 import { APP_LABEL, TAGS, formatSize, shortName, trashStore, type Person, type TagId, type TrashApp as AppKey, type TrashItem } from './data';
@@ -21,10 +21,10 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: 'size', label: 'File size' },
 ];
 
-type Confirm = { kind: 'remove'; item: TrashItem } | { kind: 'empty' } | null;
+type Confirm = { kind: 'restore'; items: TrashItem[] } | { kind: 'remove'; items: TrashItem[] } | { kind: 'empty' } | null;
 interface Toast {
   id: number;
-  message: string;
+  message: ReactNode;
   undo?: () => void;
 }
 
@@ -37,10 +37,25 @@ const APP_ICON: Record<AppKey, string> = {
 /** Shown under Applications; the rest appear under "View all". */
 const MAIN_APPS: AppKey[] = ['nexus', 'reports', 'calendar'];
 const MORE_APPS: AppKey[] = ['files'];
-const TOAST_MS = 5000;
+const TOAST_MS = 6000;
 
 const NOUN: Record<TrashItem['kind'], string> = { chat: 'chat', report: 'report', folder: 'folder', task: 'task', image: 'image', pdf: 'document', doc: 'document' };
+const TYPE: Record<TrashItem['kind'], string> = { chat: 'Chat', report: 'Report', folder: 'Folder', task: 'Task', image: 'Image', pdf: 'PDF document', doc: 'Document' };
 const isMe = (p: Person) => p.name === 'You';
+/** Shared with anyone else: restoring or removing it affects them too. */
+const isShared = (i: TrashItem) => i.people.some((p) => !isMe(p));
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "2 weeks ago", from the most recent time something was trashed. */
+export function ago(ms: number, now = Date.now()): string {
+  const days = Math.floor((now - ms) / 86_400_000);
+  if (days < 1) return 'today';
+  if (days < 2) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 730) return `${Math.floor(days / 30)} months ago`;
+  return `${Math.floor(days / 365)} years ago`;
+}
 
 /* ---------------- small pieces ---------------- */
 
@@ -164,6 +179,17 @@ function Checkbox({ checked }: { checked: boolean }) {
 
 /* ---------------- the app ---------------- */
 
+interface Marquee {
+  /** Where the drag started and where the pointer is, in the item area's scrolled coordinates. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Selected before the drag: kept when ⌘/Ctrl/Shift is held. */
+  base: string[];
+  moved: boolean;
+}
+
 export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize }: Props) {
   const items = useSyncExternalStore(trashStore.subscribe, trashStore.get);
   const [view, setView] = useState<'grid' | 'list'>('grid');
@@ -175,10 +201,13 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   const [apps, setApps] = useState<Set<AppKey>>(new Set());
   const [tags, setTags] = useState<Set<TagId>>(new Set());
   const [moreApps, setMoreApps] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  /** The item keyboard focus sits on, and where a Shift-click range starts. */
+  const [focusId, setFocusId] = useState<string | null>(null);
   const [snapshotId, setSnapshotId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [marquee, setMarquee] = useState<Marquee | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -200,14 +229,19 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
     return out.sort(cmp[sort]);
   }, [items, by, apps, tags, query, sort]);
 
-  const selected = items.find((i) => i.id === selectedId) ?? null;
+  const selectedItems = shown.filter((i) => selected.includes(i.id));
+  const single = selectedItems.length === 1 ? selectedItems[0] : null;
+  const multi = selectedItems.length > 1;
   const snapshot = items.find((i) => i.id === snapshotId) ?? null;
   const filtering = by !== 'everyone' || apps.size > 0 || tags.size > 0 || query.trim() !== '';
+  const totalSize = items.reduce((n, i) => n + i.size, 0);
+  const lastTrashed = items.length ? Math.max(...items.map((i) => i.trashedAt)) : 0;
 
-  // An item that left (restored, removed, filtered out) is no longer selected.
+  // Items that left (restored, removed, filtered out) are no longer selected.
   useEffect(() => {
-    if (selectedId && !shown.some((i) => i.id === selectedId)) setSelectedId(null);
-  }, [shown, selectedId]);
+    const ids = shown.map((i) => i.id);
+    setSelected((s) => (s.every((id) => ids.includes(id)) ? s : s.filter((id) => ids.includes(id))));
+  }, [shown]);
 
   useEffect(() => {
     if (!toast) return;
@@ -226,22 +260,66 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
     return next;
   };
 
-  const restore = (item: TrashItem) => {
-    trashStore.restore(item.id);
-    if (snapshotId === item.id) setSnapshotId(null);
-    setToast({ id: Date.now(), message: `“${item.name}” restored to ${item.location}.`, undo: () => trashStore.put(item) });
+  const say = (message: ReactNode, undo?: () => void) => setToast({ id: Date.now(), message, undo });
+
+  const restoreNow = (list: TrashItem[]) => {
+    const back = trashStore.restoreMany(list.map((i) => i.id));
+    if (snapshotId && list.some((i) => i.id === snapshotId)) setSnapshotId(null);
+    setSelected([]);
+    say(
+      list.length === 1 ? `Restored “${list[0].name}” to ${list[0].location}` : `Restored ${list.length} items to their original locations`,
+      () => trashStore.put(...back),
+    );
   };
-  const doRemove = (item: TrashItem) => {
-    trashStore.remove(item.id);
-    if (snapshotId === item.id) setSnapshotId(null);
-    setToast({ id: Date.now(), message: `“${item.name}” deleted permanently.` });
+  const removeNow = (list: TrashItem[]) => {
+    const gone = trashStore.removeMany(list.map((i) => i.id));
+    if (snapshotId && list.some((i) => i.id === snapshotId)) setSnapshotId(null);
+    setSelected([]);
+    say(
+      <>
+        Removed {list.length === 1 ? `“${list[0].name}”` : `${list.length} items`} from the <b>Trash Bin</b>
+      </>,
+      () => trashStore.put(...gone),
+    );
+  };
+  /** One item goes straight back; several ask first (some may be shared). */
+  const askRestore = (list: TrashItem[]) => (list.length === 1 ? restoreNow(list) : setConfirm({ kind: 'restore', items: list }));
+  const askRemove = (list: TrashItem[]) => {
+    setSnapshotId(null);
+    setConfirm({ kind: 'remove', items: list });
   };
 
-  const focusItem = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-item-id="${id}"]`)?.focus();
+  const focusItem = useCallback((id: string) => listRef.current?.querySelector<HTMLElement>(`[data-item-id="${id}"]`)?.focus(), []);
+
+  const selectOne = (id: string) => {
+    setSelected([id]);
+    setFocusId(id);
+  };
+
+  const onItemClick = (e: MouseEvent, item: TrashItem) => {
+    if (e.shiftKey && focusId) {
+      const a = shown.findIndex((i) => i.id === focusId);
+      const b = shown.findIndex((i) => i.id === item.id);
+      const range = shown.slice(Math.min(a, b), Math.max(a, b) + 1).map((i) => i.id);
+      setSelected(e.metaKey || e.ctrlKey ? [...new Set([...selected, ...range])] : range);
+      return;
+    }
+    if (e.metaKey || e.ctrlKey) {
+      setSelected(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id]);
+      setFocusId(item.id);
+      return;
+    }
+    selectOne(item.id);
+  };
 
   const onListKey = (e: KeyboardEvent) => {
-    if (!shown.length) return;
-    const i = shown.findIndex((x) => x.id === selectedId);
+    if (!shown.length || e.target instanceof HTMLInputElement) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      setSelected(shown.map((i) => i.id));
+      return;
+    }
+    const i = shown.findIndex((x) => x.id === focusId);
     let cols = 1;
     if (view === 'grid' && listRef.current) {
       const tiles = [...listRef.current.querySelectorAll<HTMLElement>('[data-item-id]')];
@@ -251,29 +329,91 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
     if (e.key in move) {
       e.preventDefault();
       const next = shown[Math.max(0, Math.min(shown.length - 1, i < 0 ? 0 : i + move[e.key]))];
-      setSelectedId(next.id);
+      if (e.shiftKey) {
+        setSelected((s) => (s.includes(next.id) ? s : [...s, next.id]));
+        setFocusId(next.id);
+      } else selectOne(next.id);
       focusItem(next.id);
-    } else if (e.key === 'Enter' && selected) {
+    } else if (e.key === 'Enter' && single) {
       e.preventDefault();
-      setSnapshotId(selected.id);
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+      setSnapshotId(single.id);
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItems.length) {
       e.preventDefault();
-      setConfirm({ kind: 'remove', item: selected });
-    } else if (e.key === 'Escape' && selected) {
+      askRemove(selectedItems);
+    } else if (e.key === 'Escape' && selectedItems.length) {
       e.stopPropagation();
-      setSelectedId(null);
+      setSelected([]);
     }
   };
+
+  /* Drag on empty space to draw a selection box. */
+  const areaPoint = (e: PointerEvent) => {
+    const el = listRef.current!;
+    const r = el.getBoundingClientRect();
+    return { x: e.clientX - r.left + el.scrollLeft, y: e.clientY - r.top + el.scrollTop };
+  };
+  const onAreaPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('[data-item-id]')) return;
+    const p = areaPoint(e);
+    // No text selection while drawing the box; keep keyboard focus in the item area.
+    e.preventDefault();
+    (e.currentTarget.querySelector<HTMLElement>('[tabindex="0"]') ?? e.currentTarget).focus({ preventScroll: true });
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, base: e.metaKey || e.ctrlKey || e.shiftKey ? selected : [], moved: false });
+  };
+  const onAreaPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!marquee) return;
+    const p = areaPoint(e);
+    const moved = marquee.moved || Math.abs(p.x - marquee.x0) + Math.abs(p.y - marquee.y0) > 4;
+    const next = { ...marquee, x1: p.x, y1: p.y, moved };
+    setMarquee(next);
+    if (!moved) return;
+    const el = listRef.current!;
+    const box = el.getBoundingClientRect();
+    const L = Math.min(next.x0, next.x1) - el.scrollLeft + box.left;
+    const R = Math.max(next.x0, next.x1) - el.scrollLeft + box.left;
+    const T = Math.min(next.y0, next.y1) - el.scrollTop + box.top;
+    const B = Math.max(next.y0, next.y1) - el.scrollTop + box.top;
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-item-id]')]
+      .filter((t) => {
+        const r = t.getBoundingClientRect();
+        return r.left < R && r.right > L && r.top < B && r.bottom > T;
+      })
+      .map((t) => t.dataset.itemId!);
+    setSelected([...new Set([...next.base, ...hit])]);
+  };
+  const onAreaPointerUp = () => {
+    if (marquee && !marquee.moved && !marquee.base.length) setSelected([]);
+    setMarquee(null);
+  };
+  const areaProps = {
+    ref: listRef,
+    role: 'listbox',
+    'aria-label': 'Trashed items',
+    'aria-multiselectable': true,
+    onKeyDown: onListKey,
+    onPointerDown: onAreaPointerDown,
+    onPointerMove: onAreaPointerMove,
+    onPointerUp: onAreaPointerUp,
+    onPointerCancel: () => setMarquee(null),
+  } as const;
+  const marqueeBox = marquee?.moved && (
+    <span
+      className="tb-marquee"
+      aria-hidden="true"
+      style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }}
+    />
+  );
 
   const itemProps = (item: TrashItem) => ({
     'data-item-id': item.id,
     role: 'option',
-    'aria-selected': item.id === selectedId,
+    'aria-selected': selected.includes(item.id),
     'aria-label': `${item.name}, ${item.kind === 'folder' ? 'folder' : APP_LABEL[item.app]}, trashed by ${isMe(item.trashedBy) ? 'you' : item.trashedBy.name}`,
-    tabIndex: item.id === selectedId || (!selectedId && item.id === shown[0]?.id) ? 0 : -1,
-    onClick: () => setSelectedId(item.id),
+    tabIndex: item.id === (focusId && shown.some((i) => i.id === focusId) ? focusId : shown[0]?.id) ? 0 : -1,
+    onClick: (e: MouseEvent) => onItemClick(e, item),
     onDoubleClick: () => {
-      setSelectedId(item.id);
+      selectOne(item.id);
       setSnapshotId(item.id);
     },
   });
@@ -351,63 +491,82 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
 
       {/* ---------------- items ---------------- */}
       <main className="tb-main" aria-label="Trash Bin">
-        <header className="tb-header" {...dragHandlers}>
-          <div className="tb-sort">
-            <button type="button" className="tb-pill" aria-haspopup="menu" aria-expanded={sortOpen} onClick={() => setSortOpen(!sortOpen)}>
-              <span className="tb-pill__muted">Sorted by</span> {sortLabel}
-              <IconCaret size={18} />
-            </button>
-            {sortOpen && (
-              <SortMenu
-                value={sort}
-                onPick={(k) => {
-                  setSort(k);
-                  setSortOpen(false);
-                }}
-                onClose={() => setSortOpen(false)}
-              />
-            )}
-          </div>
-          <div className="tb-header__tools">
-            <button
-              type="button"
-              className="tb-icon-btn"
-              aria-label={view === 'grid' ? 'Show as list' : 'Show as grid'}
-              title={view === 'grid' ? 'Show as list' : 'Show as grid'}
-              onClick={() => setView(view === 'grid' ? 'list' : 'grid')}
-            >
-              {view === 'grid' ? <IconGrid /> : <IconList />}
-            </button>
-            {searchOpen ? (
-              <div className="tb-search" role="search">
-                <IconSearch size={18} />
-                <input
-                  ref={searchRef}
-                  type="search"
-                  aria-label="Search Trash Bin"
-                  placeholder="Search Trash Bin"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onBlur={() => !query && setSearchOpen(false)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      e.stopPropagation();
-                      setQuery('');
-                      setSearchOpen(false);
-                    }
-                  }}
-                />
-              </div>
-            ) : (
-              <button type="button" className="tb-icon-btn" aria-label="Search" title="Search" onClick={() => setSearchOpen(true)}>
-                <IconSearch />
+        {multi ? (
+          <header className="tb-header tb-header--selection" {...dragHandlers}>
+            <div className="tb-selbar" role="toolbar" aria-label={`${selectedItems.length} selected`}>
+              <button type="button" className="tb-icon-btn tb-selbar__clear" aria-label="Clear selection" onClick={() => setSelected([])}>
+                <IconClose size={16} />
               </button>
-            )}
-            <button type="button" className="tb-pill" disabled={items.length === 0} onClick={() => setConfirm({ kind: 'empty' })}>
-              Empty
-            </button>
-          </div>
-        </header>
+              <span className="tb-selbar__count" aria-live="polite">
+                {selectedItems.length} selected
+              </span>
+              <button type="button" className="tb-pill" onClick={() => askRestore(selectedItems)}>
+                Restore
+              </button>
+              <button type="button" className="tb-pill tb-pill--outline-red" onClick={() => askRemove(selectedItems)}>
+                Remove
+              </button>
+            </div>
+          </header>
+        ) : (
+          <header className="tb-header" {...dragHandlers}>
+            <div className="tb-sort">
+              <button type="button" className="tb-pill" aria-haspopup="menu" aria-expanded={sortOpen} onClick={() => setSortOpen(!sortOpen)}>
+                <span className="tb-pill__muted">Sorted by</span> {sortLabel}
+                <IconCaret size={18} />
+              </button>
+              {sortOpen && (
+                <SortMenu
+                  value={sort}
+                  onPick={(k) => {
+                    setSort(k);
+                    setSortOpen(false);
+                  }}
+                  onClose={() => setSortOpen(false)}
+                />
+              )}
+            </div>
+            <div className="tb-header__tools">
+              <button
+                type="button"
+                className="tb-icon-btn"
+                aria-label={view === 'grid' ? 'Show as list' : 'Show as grid'}
+                title={view === 'grid' ? 'Show as list' : 'Show as grid'}
+                onClick={() => setView(view === 'grid' ? 'list' : 'grid')}
+              >
+                {view === 'grid' ? <IconGrid /> : <IconList />}
+              </button>
+              {searchOpen ? (
+                <div className="tb-search" role="search">
+                  <IconSearch size={18} />
+                  <input
+                    ref={searchRef}
+                    type="search"
+                    aria-label="Search Trash Bin"
+                    placeholder="Search Trash Bin"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onBlur={() => !query && setSearchOpen(false)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setQuery('');
+                        setSearchOpen(false);
+                      }
+                    }}
+                  />
+                </div>
+              ) : (
+                <button type="button" className="tb-icon-btn" aria-label="Search" title="Search" onClick={() => setSearchOpen(true)}>
+                  <IconSearch />
+                </button>
+              )}
+              <button type="button" className="tb-pill" disabled={items.length === 0} onClick={() => setConfirm({ kind: 'empty' })}>
+                Empty
+              </button>
+            </div>
+          </header>
+        )}
 
         {items.length === 0 ? (
           <div className="tb-empty">
@@ -436,16 +595,9 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
             )}
           </div>
         ) : view === 'grid' ? (
-          <div
-            ref={listRef}
-            className="tb-grid"
-            role="listbox"
-            aria-label="Trashed items"
-            onKeyDown={onListKey}
-            onClick={(e) => e.target === e.currentTarget && setSelectedId(null)}
-          >
+          <div className="tb-grid" {...areaProps}>
             {shown.map((item) => (
-              <div key={item.id} className={`tb-tile${item.id === selectedId ? ' is-selected' : ''}`} {...itemProps(item)}>
+              <div key={item.id} className={`tb-tile${selected.includes(item.id) ? ' is-selected' : ''}`} {...itemProps(item)}>
                 <span className={`tb-tile__preview tb-tile__preview--${item.kind}`}>
                   <Preview item={item} />
                   {item.app === 'files' && item.kind !== 'folder' ? (
@@ -470,6 +622,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
                 </span>
               </div>
             ))}
+            {marqueeBox}
           </div>
         ) : (
           <div className="tb-list-wrap">
@@ -479,9 +632,9 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
               <span>Owner</span>
               <span>File size</span>
             </div>
-            <div ref={listRef} className="tb-list" role="listbox" aria-label="Trashed items" onKeyDown={onListKey}>
+            <div className="tb-list" {...areaProps}>
               {shown.map((item) => (
-                <div key={item.id} className={`tb-row${item.id === selectedId ? ' is-selected' : ''}`} {...itemProps(item)}>
+                <div key={item.id} className={`tb-row${selected.includes(item.id) ? ' is-selected' : ''}`} {...itemProps(item)}>
                   <span className="tb-row__title">
                     {item.app === 'files' ? <FileBadge kind={badgeKind(item)} size={18} /> : <img src={APP_ICON[item.app]} alt="" width={18} height={18} />}
                     <span className="tb-row__name">{item.name}</span>
@@ -497,13 +650,24 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
                   <span>{formatSize(item.size)}</span>
                 </div>
               ))}
+              {marqueeBox}
             </div>
           </div>
         )}
 
+        {items.length > 0 && (
+          <footer className="tb-footer">
+            <span>Last trashed {ago(lastTrashed)}</span>
+            <span>{`${plural(items.length, 'item')} • ${formatSize(totalSize)}`}</span>
+          </footer>
+        )}
+
         {toast && (
           <div className="tb-toast" role="status" key={toast.id}>
-            {toast.message}
+            <span className="tb-toast__check" aria-hidden="true">
+              <IconCheck size={11} />
+            </span>
+            <span>{toast.message}</span>
             {toast.undo && (
               <button
                 type="button"
@@ -520,16 +684,14 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
       </main>
 
       {/* ---------------- details (one click) ---------------- */}
-      {selected && (
+      {single && (
         <Details
-          key={selected.id}
-          item={selected}
-          onClose={() => {
-            setSelectedId(null);
-          }}
-          onOpen={() => setSnapshotId(selected.id)}
-          onRestore={() => restore(selected)}
-          onRemove={() => setConfirm({ kind: 'remove', item: selected })}
+          key={single.id}
+          item={single}
+          onClose={() => setSelected([])}
+          onOpen={() => setSnapshotId(single.id)}
+          onRestore={() => restoreNow([single])}
+          onRemove={() => askRemove([single])}
         />
       )}
 
@@ -541,30 +703,55 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
             setSnapshotId(null);
             focusItem(snapshot.id);
           }}
-          onRestore={() => restore(snapshot)}
-          onRemove={() => setConfirm({ kind: 'remove', item: snapshot })}
+          onRestore={() => restoreNow([snapshot])}
+          onRemove={() => askRemove([snapshot])}
         />
       )}
 
-      {confirm && (
-        <ConfirmDialog
-          title={confirm.kind === 'empty' ? 'Empty Trash Bin?' : `Delete “${confirm.item.name}” permanently?`}
-          body={
-            confirm.kind === 'empty'
-              ? `${items.length} ${items.length === 1 ? 'item' : 'items'} will be deleted permanently, including items other people trashed. This can’t be undone.`
-              : 'It will be deleted for everyone it’s shared with. This can’t be undone.'
-          }
-          action={confirm.kind === 'empty' ? 'Empty Trash Bin' : 'Delete'}
+      {confirm?.kind === 'restore' && (
+        <RestoreDialog
+          items={confirm.items}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
-            if (confirm.kind === 'empty') {
-              trashStore.empty();
-              setSnapshotId(null);
-              setToast({ id: Date.now(), message: 'Trash Bin emptied.' });
-            } else doRemove(confirm.item);
+            restoreNow(confirm.items);
             setConfirm(null);
           }}
         />
+      )}
+      {confirm?.kind === 'remove' && (
+        <RemoveDialog
+          items={confirm.items}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            removeNow(confirm.items);
+            setConfirm(null);
+          }}
+        />
+      )}
+      {confirm?.kind === 'empty' && (
+        <Dialog
+          title="Empty Trash Bin?"
+          onCancel={() => setConfirm(null)}
+          actions={
+            <button
+              type="button"
+              className="tb-dialog__btn tb-dialog__btn--red"
+              onClick={() => {
+                const all = [...items];
+                trashStore.empty();
+                setSnapshotId(null);
+                setConfirm(null);
+                say('Emptied the Trash Bin', () => trashStore.put(...all));
+              }}
+            >
+              Empty Trash Bin
+            </button>
+          }
+        >
+          <p className="tb-dialog__body">
+            {plural(items.length, 'item')} will be deleted permanently, including items other people trashed.
+          </p>
+        </Dialog>
       )}
     </div>
   );
@@ -574,7 +761,7 @@ function SortMenu({ value, onPick, onClose }: { value: SortKey; onPick: (k: Sort
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-    const away = (e: PointerEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
+    const away = (e: globalThis.PointerEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
   }, [onClose]);
@@ -617,7 +804,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
 
 function Details({ item, onClose, onOpen, onRestore, onRemove }: { item: TrashItem; onClose: () => void; onOpen: () => void; onRestore: () => void; onRemove: () => void }) {
   const peopleTitle = item.kind === 'chat' ? 'Members' : item.kind === 'task' ? 'Assigned to' : 'Shared with';
-  const fileLine = item.summary ?? `${item.kind === 'pdf' ? 'PDF' : item.kind === 'image' ? item.name.split('.').pop()!.toUpperCase() : 'Document'} · ${formatSize(item.size)}`;
+  const others = item.people.filter((p) => !isMe(p)).length;
   return (
     <aside
       className="tb-details"
@@ -638,16 +825,12 @@ function Details({ item, onClose, onOpen, onRestore, onRemove }: { item: TrashIt
       <div className="tb-details__scroll">
         <Section>
           {item.app !== 'files' && <AppChip app={item.app} />}
-          <button type="button" className={`tb-details__preview tb-details__preview--${item.kind}`} aria-label={`Open a read-only preview of ${item.name}`} onDoubleClick={onOpen} onClick={item.kind === 'chat' ? undefined : onOpen}>
+          <button type="button" className={`tb-details__preview tb-details__preview--${item.kind}`} aria-label={`Open a read-only preview of ${item.name}`} tabIndex={-1} onClick={onOpen}>
             <Preview item={item} large />
           </button>
-          {item.kind === 'chat' ? (
-            <button type="button" className="tb-pill tb-pill--white" onClick={onOpen}>
-              Open preview
-            </button>
-          ) : (
-            <p className="tb-section__meta">{fileLine}</p>
-          )}
+          <button type="button" className="tb-pill tb-pill--white" onClick={onOpen}>
+            Open preview
+          </button>
         </Section>
         <Section title={`${peopleTitle} · ${item.people.length}`}>
           <div className="tb-chips">
@@ -655,38 +838,55 @@ function Details({ item, onClose, onOpen, onRestore, onRemove }: { item: TrashIt
               <PersonChip key={p.name} person={p} />
             ))}
           </div>
+          {others > 0 && (
+            <p className="tb-section__note">
+              Restoring makes it visible to {others === 1 ? 'the other person' : `all ${item.people.length}`} again.
+            </p>
+          )}
         </Section>
-        {item.kind === 'chat' ? (
-          <Section title="Details">
-            <dl className="tb-dl">
-              <dt>Trashed</dt>
-              <dd>
-                {item.trashedLabel} by {isMe(item.trashedBy) ? 'you' : item.trashedBy.name}
-              </dd>
-              {item.reason && (
-                <>
-                  <dt>Reason</dt>
-                  <dd>“{item.reason}”</dd>
-                </>
-              )}
-              <dt>Original location</dt>
-              <dd>{item.location}</dd>
-            </dl>
-          </Section>
-        ) : (
-          <>
-            <Section title="Moved to Trash Bin">
-              <p className="tb-section__text">
-                Trashed by <PersonChip person={item.trashedBy} /> on {item.trashedLabel} from {item.location}
-              </p>
-            </Section>
+        <Section title="Details">
+          <dl className="tb-dl">
+            <dt>Trashed</dt>
+            <dd>
+              {item.trashedLabel} by {isMe(item.trashedBy) ? 'you' : item.trashedBy.name}
+            </dd>
             {item.reason && (
-              <Section title="Reason">
-                <p className="tb-section__text">{item.reason}</p>
-              </Section>
+              <>
+                <dt>Reason</dt>
+                <dd>“{item.reason}”</dd>
+              </>
             )}
-          </>
-        )}
+            <dt>Original location</dt>
+            <dd>
+              <span className="tb-chip tb-chip--loc">
+                {item.app === 'files' ? <FileBadge kind="doc" size={14} /> : <img src={APP_ICON[item.app]} alt="" width={14} height={14} />}
+                {item.location}
+              </span>
+            </dd>
+            <dt>Type</dt>
+            <dd>{TYPE[item.kind]}</dd>
+            <dt>Size</dt>
+            <dd>{formatSize(item.size)}</dd>
+            {item.summary && (
+              <>
+                <dt>Contents</dt>
+                <dd>{item.summary}</dd>
+              </>
+            )}
+            <dt>Owner</dt>
+            <dd>
+              <PersonChip person={item.owner} />
+            </dd>
+            {item.createdLabel && (
+              <>
+                <dt>Created</dt>
+                <dd>{item.createdLabel}</dd>
+              </>
+            )}
+            <dt>{item.kind === 'chat' ? 'Last message' : 'Last updated'}</dt>
+            <dd>{item.updatedLabel}</dd>
+          </dl>
+        </Section>
       </div>
       <footer className="tb-details__footer">
         <button type="button" className="tb-pill tb-pill--danger" onClick={onRemove}>
@@ -707,6 +907,12 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
   }, [item.id]);
   const byYou = isMe(item.trashedBy);
   const day = item.trashedLabel.split(',')[0];
+  const sub =
+    item.kind === 'chat'
+      ? `${APP_LABEL[item.app]} · ${plural(item.people.length, 'person', 'people')} · ${item.messageCount} messages`
+      : item.kind === 'folder'
+        ? `${APP_LABEL[item.app]} · ${plural(item.people.length, 'person', 'people')} · ${plural(item.files?.length ?? 0, 'item')}`
+        : `${APP_LABEL[item.app]} · ${item.summary ?? formatSize(item.size)} · Updated ${item.updatedLabel}`;
   const body = (
     <div
       ref={ref}
@@ -737,6 +943,8 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
                 <Avatar key={p.name} person={p} size={20} />
               ))}
             </span>
+          ) : item.kind === 'folder' ? (
+            <img src="assets/trash/folder.png" alt="" width={36} height={32} />
           ) : item.app !== 'files' ? (
             <img src={APP_ICON[item.app]} alt="" width={36} height={36} />
           ) : (
@@ -744,13 +952,16 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
           )}
           <div>
             <h2>{item.name}</h2>
-            <p>
-              {item.kind === 'chat'
-                ? `${APP_LABEL[item.app]} · ${item.people.length} people · ${item.messageCount} messages`
-                : `${APP_LABEL[item.app]} · ${item.summary ?? formatSize(item.size)} · Updated ${item.updatedLabel}`}
-            </p>
+            <p>{sub}</p>
           </div>
         </header>
+        {item.kind === 'folder' && (
+          <nav className="tb-crumbs" aria-label="Location">
+            <span>Bin</span>
+            <IconCaret size={14} style={{ transform: 'rotate(-90deg)' }} />
+            <span aria-current="page">{item.name}</span>
+          </nav>
+        )}
         <div className={`tb-snapshot__body tb-snapshot__body--${item.kind}`}>
           {item.kind === 'chat' ? (
             <ol className="tb-chat">
@@ -776,11 +987,18 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
               )}
             </ol>
           ) : item.kind === 'folder' ? (
-            <ul className="tb-folder">
-              {['Consent form.pdf', 'New patient details.pdf', 'Medical history.pdf', 'Medication list.pdf', 'Emergency contacts.pdf', 'Privacy notice.pdf', 'Payment details.pdf', 'Referral.pdf'].map((f) => (
-                <li key={f}>
-                  <FileBadge kind="pdf" size={18} />
-                  {f}
+            <ul className="tb-folder" aria-label={`Files in ${item.name}`}>
+              {(item.files ?? []).map((f) => (
+                <li key={f.name} className="tb-folder__file">
+                  <span className={`tb-folder__thumb tb-folder__thumb--${f.kind}`}>
+                    <img src={f.thumb} alt="" draggable={false} />
+                    <span className="tb-folder__badge">
+                      <FileBadge kind={f.kind} size={16} />
+                    </span>
+                  </span>
+                  <span className="tb-folder__name" title={f.name}>
+                    {f.name}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -789,7 +1007,7 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
           )}
         </div>
         <p className="tb-snapshot__note">
-          {byYou ? 'You' : item.trashedBy.name.split(' ')[0]} moved this {NOUN[item.kind]} to Trash Bin on {day}.{' '}
+          {byYou ? 'You' : item.trashedBy.name.split(' ')[0]} moved this {NOUN[item.kind]} to the Trash Bin on {day}.{' '}
           <button type="button" onClick={onRemove}>
             Remove
           </button>
@@ -800,14 +1018,15 @@ function Snapshot({ item, onClose, onRestore, onRemove }: { item: TrashItem; onC
   return createPortal(body, document.body);
 }
 
-function ConfirmDialog({ title, body, action, onCancel, onConfirm }: { title: string; body: string; action: string; onCancel: () => void; onConfirm: () => void }) {
+/** A dialog inside the window: the window dims behind it; the desktop doesn't. */
+function Dialog({ title, children, actions, onCancel, initial }: { title: string; children: ReactNode; actions: ReactNode; onCancel: () => void; initial?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('.tb-pill--grey')?.focus();
+    ref.current?.querySelector<HTMLElement>(initial ?? '.tb-dialog__btn')?.focus();
     return () => prev?.focus?.();
-  }, []);
-  return createPortal(
+  }, [initial]);
+  return (
     <div className="tb-scrim" onPointerDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div
         ref={ref}
@@ -815,33 +1034,91 @@ function ConfirmDialog({ title, body, action, onCancel, onConfirm }: { title: st
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="tb-dialog-title"
-        aria-describedby="tb-dialog-body"
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.stopPropagation();
             onCancel();
           }
           if (e.key === 'Tab') {
-            const btns = [...ref.current!.querySelectorAll<HTMLElement>('button')];
-            const i = btns.indexOf(document.activeElement as HTMLElement);
+            const els = [...ref.current!.querySelectorAll<HTMLElement>('button:not(:disabled), textarea')];
+            const i = els.indexOf(document.activeElement as HTMLElement);
             e.preventDefault();
-            btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+            els[(i + (e.shiftKey ? -1 : 1) + els.length) % els.length].focus();
           }
         }}
       >
-        <img src="assets/trash/dock-trash.png" alt="" width={44} height={49} />
         <h2 id="tb-dialog-title">{title}</h2>
-        <p id="tb-dialog-body">{body}</p>
+        {children}
         <div className="tb-dialog__actions">
-          <button type="button" className="tb-pill tb-pill--grey" onClick={onCancel}>
+          {actions}
+          <button type="button" className="tb-dialog__btn" onClick={onCancel}>
             Cancel
-          </button>
-          <button type="button" className="tb-pill tb-pill--red" onClick={onConfirm}>
-            {action}
           </button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
+  );
+}
+
+function RestoreDialog({ items, onCancel, onConfirm }: { items: TrashItem[]; onCancel: () => void; onConfirm: () => void }) {
+  const shared = items.filter(isShared).length;
+  return (
+    <Dialog
+      title={`Restore ${plural(items.length, 'item')}?`}
+      onCancel={onCancel}
+      initial=".tb-dialog__btn--blue"
+      actions={
+        <button type="button" className="tb-dialog__btn tb-dialog__btn--blue" onClick={onConfirm}>
+          Restore
+        </button>
+      }
+    >
+      <p className="tb-dialog__body">
+        {shared > 0
+          ? `You have ${plural(shared, 'shared item')} in Trash. Restoring ${shared === 1 ? 'it' : 'them'} will make ${shared === 1 ? 'it' : 'them'} visible to collaborators again.`
+          : `${items.length === 1 ? 'It goes' : 'They go'} back to ${items.length === 1 ? 'its' : 'their'} original location.`}
+      </p>
+    </Dialog>
+  );
+}
+
+/** Removing is permanent for everyone it's shared with, so it asks why first. */
+function RemoveDialog({ items, onCancel, onConfirm }: { items: TrashItem[]; onCancel: () => void; onConfirm: (note: string) => void }) {
+  const [note, setNote] = useState('');
+  const shared = items.some(isShared);
+  const ok = note.trim().length > 0;
+  return (
+    <Dialog
+      title="Are you sure?"
+      onCancel={onCancel}
+      initial="textarea"
+      actions={
+        <button type="button" className="tb-dialog__btn tb-dialog__btn--red" disabled={!ok} onClick={() => onConfirm(note.trim())}>
+          Remove from Trash
+        </button>
+      }
+    >
+      <p className="tb-dialog__body">
+        {shared
+          ? 'Shared files will be removed from your view and collaborators view. To proceed you have to first mention the reason to delete it.'
+          : `${items.length === 1 ? `“${items[0].name}” will be` : `${items.length} items will be`} deleted permanently. To proceed you have to first mention the reason to delete it.`}
+      </p>
+      <label className="tb-note">
+        <span className="tb-note__label">
+          Note<span aria-hidden="true">*</span>
+        </span>
+        <textarea
+          rows={3}
+          required
+          aria-required="true"
+          value={note}
+          placeholder="Why are you removing this?"
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && ok) onConfirm(note.trim());
+          }}
+        />
+      </label>
+    </Dialog>
   );
 }
