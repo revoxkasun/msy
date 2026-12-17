@@ -142,10 +142,10 @@ describe('Trash Bin', () => {
     expect(within(items()).getAllByRole('option').some((o) => o.getAttribute('aria-selected') === 'true')).toBe(false);
   });
 
-  it('shows how many items and how much space in the footer', () => {
+  it('has no footer', () => {
     setup();
-    expect(screen.getByText(/^Last trashed /)).toBeInTheDocument();
-    expect(screen.getByText('10 items • 269.8 MB')).toBeInTheDocument();
+    expect(screen.queryByText(/^Last trashed /)).not.toBeInTheDocument();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 
   it('opens a folder inside the bin to look through its files', async () => {
@@ -154,7 +154,6 @@ describe('Trash Bin', () => {
     const files = screen.getByRole('listbox', { name: 'Files in Trade Mark Docs' });
     expect(within(files).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Application.pdf', 'Brand guidelines.pdf', 'Filing fee receipt.jpeg', 'Registration certificate.pdf']);
     expect(screen.getByRole('navigation', { name: 'Location' })).toHaveTextContent('Trash BinTrade Mark Docs');
-    expect(screen.queryByText('10 items • 269.8 MB')).not.toBeInTheDocument();
     await user.click(within(files).getByRole('option', { name: 'Brand guidelines.pdf' }));
     expect(within(files).getByRole('option', { name: 'Brand guidelines.pdf' })).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{ArrowRight}');

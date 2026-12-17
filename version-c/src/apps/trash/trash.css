@@ -1451,19 +1451,6 @@
   pointer-events: none;
 }
 
-/* ---------------- footer ---------------- */
-
-.tb-footer {
-  display: flex;
-  flex: none;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 20px 10px;
-  border-top: 1px solid var(--tb-line);
-  font-size: 12px;
-  color: var(--tb-muted);
-}
-
 /* ---------------- read-only snapshot ---------------- */
 
 .tb-snapshot {

@@ -46,17 +46,6 @@ const isMe = (p: Person) => p.name === 'You';
 const isShared = (i: TrashItem) => i.people.some((p) => !isMe(p));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "2 weeks ago", from the most recent time something was trashed. */
-export function ago(ms: number, now = Date.now()): string {
-  const days = Math.floor((now - ms) / 86_400_000);
-  if (days < 1) return 'today';
-  if (days < 2) return 'yesterday';
-  if (days < 14) return `${days} days ago`;
-  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
-  if (days < 730) return `${Math.floor(days / 30)} months ago`;
-  return `${Math.floor(days / 365)} years ago`;
-}
-
 /* ---------------- small pieces ---------------- */
 
 export function Avatar({ person, size = 18 }: { person: Person; size?: number }) {
@@ -275,8 +264,6 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
     setSearchOpen(false);
     setMoreFiltersOpen(false);
   };
-  const totalSize = items.reduce((n, i) => n + i.size, 0);
-  const lastTrashed = items.length ? Math.max(...items.map((i) => i.trashedAt)) : 0;
 
   // Items that left (restored, removed, filtered out) are no longer selected.
   useEffect(() => {
@@ -706,13 +693,6 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
               {marqueeBox}
             </div>
           </div>
-        )}
-
-        {shown.length > 0 && !folder && (
-          <footer className="tb-footer">
-            <span>Last trashed {ago(lastTrashed)}</span>
-            <span>{`${plural(items.length, 'item')} • ${formatSize(totalSize)}`}</span>
-          </footer>
         )}
 
         {toast && (
