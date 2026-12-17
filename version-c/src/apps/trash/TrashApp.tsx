@@ -201,6 +201,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   const [apps, setApps] = useState<Set<AppKey>>(new Set());
   const [tags, setTags] = useState<Set<TagId>>(new Set());
   const [moreApps, setMoreApps] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   /** The item keyboard focus sits on, and where a Shift-click range starts. */
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -242,6 +243,19 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   const panelItem = single ?? lastPanel;
   const panelLeaving = !single && !!lastPanel;
   const filtering = by !== 'everyone' || apps.size > 0 || tags.size > 0 || query.trim() !== '';
+  // Active filters as chips, in sidebar order: applications, then tags.
+  const chips: FilterChip[] = [
+    ...[...MAIN_APPS, ...MORE_APPS].filter((a) => apps.has(a)).map((a) => ({ key: `app:${a}`, label: APP_LABEL[a], remove: () => setApps((s) => toggle(s, a)) })),
+    ...TAGS.filter((t) => tags.has(t.id)).map((t) => ({ key: `tag:${t.id}`, label: t.label, remove: () => setTags((s) => toggle(s, t.id)) })),
+  ];
+  const clearFilters = () => {
+    setBy('everyone');
+    setApps(new Set());
+    setTags(new Set());
+    setQuery('');
+    setSearchOpen(false);
+    setMoreFiltersOpen(false);
+  };
   const totalSize = items.reduce((n, i) => n + i.size, 0);
   const lastTrashed = items.length ? Math.max(...items.map((i) => i.trashedAt)) : 0;
 
@@ -436,7 +450,15 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   );
 
   return (
-    <div className={`tb-app${snapshot ? ' is-inactive' : ''}`}>
+    <div
+      className={`tb-app${snapshot ? ' is-inactive' : ''}`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && filtering && !confirm && !snapshot) {
+          e.stopPropagation();
+          clearFilters();
+        }
+      }}
+    >
       {/* ---------------- sidebar ---------------- */}
       <aside className="tb-sidebar" aria-label="Trash Bin filters">
         <div className="tb-sidebar__glass" aria-hidden="true" />
@@ -534,6 +556,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
                 />
               )}
             </div>
+            {chips.length > 0 && <ActiveFilters chips={chips} open={moreFiltersOpen} onOpenChange={setMoreFiltersOpen} onClear={clearFilters} />}
             <div className="tb-header__tools">
               <button
                 type="button"
@@ -583,23 +606,18 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
             <p>Items you delete appear here until you restore or remove them.</p>
           </div>
         ) : shown.length === 0 ? (
-          <div className="tb-empty">
-            <h2>Nothing matches</h2>
-            <p>No trashed items match these filters.</p>
+          <div className="tb-noresults" role="status">
+            <img src="assets/trash/no-results.png" alt="" width={160} height={120} />
+            <h2>No Items found</h2>
             {filtering && (
-              <button
-                type="button"
-                className="tb-pill"
-                onClick={() => {
-                  setBy('everyone');
-                  setApps(new Set());
-                  setTags(new Set());
-                  setQuery('');
-                  setSearchOpen(false);
-                }}
-              >
-                Clear filters
-              </button>
+              <>
+                <p>
+                  Press <kbd>Esc</kbd> to clear all filters.
+                </p>
+                <button type="button" className="tb-noresults__btn" onClick={clearFilters}>
+                  Clear all filters
+                </button>
+              </>
             )}
           </div>
         ) : view === 'grid' ? (
@@ -663,7 +681,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
           </div>
         )}
 
-        {items.length > 0 && (
+        {shown.length > 0 && (
           <footer className="tb-footer">
             <span>Last trashed {ago(lastTrashed)}</span>
             <span>{`${plural(items.length, 'item')} • ${formatSize(totalSize)}`}</span>
@@ -798,6 +816,79 @@ function SortMenu({ value, onPick, onClose }: { value: SortKey; onPick: (k: Sort
     </div>
   );
 }
+
+type FilterChip = { key: string; label: string; remove: () => void };
+/** Chips shown in the header before the rest fold into "N more filters applied". */
+const MAX_CHIPS = 3;
+
+function Chip({ chip }: { chip: FilterChip }) {
+  return (
+    <button type="button" className="tb-chip" aria-label={`Remove filter ${chip.label}`} onClick={chip.remove}>
+      {chip.label}
+      <IconClose size={12} />
+    </button>
+  );
+}
+
+function ActiveFilters({ chips, open, onOpenChange, onClear }: { chips: FilterChip[]; open: boolean; onOpenChange: (open: boolean) => void; onClear: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const shownChips = chips.slice(0, MAX_CHIPS);
+  const rest = chips.slice(MAX_CHIPS);
+  const isOpen = open && rest.length > 0;
+  useEffect(() => {
+    if (!isOpen) return;
+    const away = (e: globalThis.PointerEvent) => !ref.current?.contains(e.target as Node) && onOpenChange(false);
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [isOpen, onOpenChange]);
+  return (
+    <div className="tb-filters" role="group" aria-label="Active filters" onPointerDown={(e) => e.stopPropagation()}>
+      {shownChips.map((c) => (
+        <Chip key={c.key} chip={c} />
+      ))}
+      {rest.length > 0 ? (
+        <div className="tb-filters__more" ref={ref}>
+          <button type="button" className="tb-chip" aria-haspopup="true" aria-expanded={isOpen} onClick={() => onOpenChange(!isOpen)}>
+            {rest.length} more {rest.length === 1 ? 'filter' : 'filters'} applied
+            <IconCaretSolid />
+          </button>
+          {isOpen && (
+            <div
+              className="tb-filters__menu"
+              role="group"
+              aria-label="More filters"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  onOpenChange(false);
+                }
+              }}
+            >
+              <div className="tb-filters__menu-chips">
+                {rest.map((c) => (
+                  <Chip key={c.key} chip={c} />
+                ))}
+              </div>
+              <button type="button" className="tb-filters__clear tb-filters__clear--menu" onClick={onClear}>
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <button type="button" className="tb-filters__clear" onClick={onClear}>
+          Clear
+        </button>
+      )}
+    </div>
+  );
+}
+
+const IconCaretSolid = () => (
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M2.5 4.25h7L6 8.25z" fill="currentColor" />
+  </svg>
+);
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (

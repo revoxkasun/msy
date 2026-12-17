@@ -177,8 +177,37 @@ describe('Trash Bin', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Fundraiser' }));
     await user.click(screen.getByRole('button', { name: 'Search' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search Trash Bin' }), 'zzz');
-    expect(screen.getByText('Nothing matches')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('No Items found')).toBeInTheDocument();
+    expect(screen.getByText(/to clear all filters/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }));
+    expect(within(items()).getAllByRole('option')).toHaveLength(10);
+  });
+
+  it('shows active filters as chips, folding extras into a menu', async () => {
+    const { user } = setup();
+    for (const name of ['Nexus', 'Reports', 'Calendar', 'Important', 'Marketing']) await user.click(screen.getByRole('checkbox', { name }));
+    const bar = screen.getByRole('group', { name: 'Active filters' });
+    expect(within(bar).getAllByRole('button', { name: /^Remove filter/ }).map((b) => b.textContent)).toEqual(['Nexus', 'Reports', 'Calendar']);
+    await user.click(within(bar).getByRole('button', { name: '2 more filters applied' }));
+    const menu = screen.getByRole('group', { name: 'More filters' });
+    expect(within(menu).getAllByRole('button', { name: /^Remove filter/ }).map((b) => b.textContent)).toEqual(['Important', 'Marketing']);
+    await user.click(within(menu).getByRole('button', { name: 'Remove filter Marketing' }));
+    expect(screen.getByRole('checkbox', { name: 'Marketing' })).toHaveAttribute('aria-checked', 'false');
+    expect(within(bar).getByRole('button', { name: '1 more filter applied' })).toBeInTheDocument();
+    // Removing a shown chip pulls the next one out of the menu.
+    await user.click(within(bar).getByRole('button', { name: 'Remove filter Nexus' }));
+    expect(within(bar).getAllByRole('button', { name: /^Remove filter/ }).map((b) => b.textContent)).toEqual(['Reports', 'Calendar', 'Important']);
+    await user.click(within(bar).getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByRole('group', { name: 'Active filters' })).not.toBeInTheDocument();
+    expect(within(items()).getAllByRole('option')).toHaveLength(10);
+  });
+
+  it('Esc clears all filters', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('checkbox', { name: 'Reports' }));
+    expect(within(items()).getAllByRole('option')).toHaveLength(1);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('checkbox', { name: 'Reports' })).toHaveAttribute('aria-checked', 'false');
     expect(within(items()).getAllByRole('option')).toHaveLength(10);
   });
 
