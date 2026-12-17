@@ -148,9 +148,31 @@ describe('Trash Bin', () => {
     expect(screen.getByText('10 items • 269.8 MB')).toBeInTheDocument();
   });
 
-  it('a folder snapshot shows its files', async () => {
+  it('opens a folder inside the bin to look through its files', async () => {
     const { user } = setup();
     await user.dblClick(item(/^Trade Mark Docs/));
+    const files = screen.getByRole('listbox', { name: 'Files in Trade Mark Docs' });
+    expect(within(files).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual(['Application.pdf', 'Brand guidelines.pdf', 'Filing fee receipt.jpeg', 'Registration certificate.pdf']);
+    expect(screen.getByRole('navigation', { name: 'Location' })).toHaveTextContent('Trash BinTrade Mark Docs');
+    expect(screen.queryByText('10 items • 269.8 MB')).not.toBeInTheDocument();
+    await user.click(within(files).getByRole('option', { name: 'Brand guidelines.pdf' }));
+    expect(within(files).getByRole('option', { name: 'Brand guidelines.pdf' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowRight}');
+    expect(within(files).getByRole('option', { name: 'Filing fee receipt.jpeg' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Trash Bin' }));
+    expect(screen.queryByRole('listbox', { name: 'Files in Trade Mark Docs' })).not.toBeInTheDocument();
+    expect(item(/^Trade Mark Docs/)).toHaveAttribute('aria-selected', 'true');
+    // Enter opens it too; Esc steps back out.
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('listbox', { name: 'Files in Trade Mark Docs' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(item(/^Trade Mark Docs/)).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a folder snapshot shows its files', async () => {
+    const { user } = setup();
+    await user.click(item(/^Trade Mark Docs/));
+    await user.click(screen.getByRole('button', { name: 'Open preview' }));
     const snap = screen.getByRole('dialog', { name: 'Trade Mark Docs, read-only snapshot' });
     expect(within(snap).getByText('Files · 3 people · 4 items')).toBeInTheDocument();
     expect(within(within(snap).getByRole('list', { name: 'Files in Trade Mark Docs' })).getAllByRole('listitem')).toHaveLength(4);

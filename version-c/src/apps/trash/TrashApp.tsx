@@ -206,6 +206,9 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   /** The item keyboard focus sits on, and where a Shift-click range starts. */
   const [focusId, setFocusId] = useState<string | null>(null);
   const [snapshotId, setSnapshotId] = useState<string | null>(null);
+  /** A trashed folder opened inside the bin, to look through its files. */
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [fileSel, setFileSel] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [marquee, setMarquee] = useState<Marquee | null>(null);
@@ -234,6 +237,22 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
   const single = selectedItems.length === 1 ? selectedItems[0] : null;
   const multi = selectedItems.length > 1;
   const snapshot = items.find((i) => i.id === snapshotId) ?? null;
+  // A folder that is restored, removed or filtered out closes.
+  const folder = shown.find((i) => i.id === folderId && i.kind === 'folder') ?? null;
+  const openFolder = (item: TrashItem) => {
+    setSelected([]);
+    setFileSel(null);
+    setFolderId(item.id);
+  };
+  const closeFolder = () => {
+    const id = folderId;
+    setFolderId(null);
+    setFileSel(null);
+    if (id) {
+      selectOne(id);
+      requestAnimationFrame(() => focusItem(id));
+    }
+  };
   // The details panel animates in once, when it first appears, and out when it goes. Choosing another
   // item only swaps what it shows: no motion for something done this often.
   const [lastPanel, setLastPanel] = useState<TrashItem | null>(null);
@@ -358,7 +377,8 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
       focusItem(next.id);
     } else if (e.key === 'Enter' && single) {
       e.preventDefault();
-      setSnapshotId(single.id);
+      if (single.kind === 'folder') openFolder(single);
+      else setSnapshotId(single.id);
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedItems.length) {
       e.preventDefault();
       askRemove(selectedItems);
@@ -435,6 +455,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
     tabIndex: item.id === (focusId && shown.some((i) => i.id === focusId) ? focusId : shown[0]?.id) ? 0 : -1,
     onClick: (e: MouseEvent) => onItemClick(e, item),
     onDoubleClick: () => {
+      if (item.kind === 'folder') return openFolder(item);
       selectOne(item.id);
       setSnapshotId(item.id);
     },
@@ -453,7 +474,11 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
     <div
       className={`tb-app${snapshot ? ' is-inactive' : ''}`}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && filtering && !confirm && !snapshot) {
+        if (e.key !== 'Escape' || confirm || snapshot) return;
+        if (folder) {
+          e.stopPropagation();
+          closeFolder();
+        } else if (filtering) {
           e.stopPropagation();
           clearFilters();
         }
@@ -599,7 +624,9 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
           </header>
         )}
 
-        {items.length === 0 ? (
+        {folder ? (
+          <FolderView folder={folder} selected={fileSel} onSelect={setFileSel} onBack={closeFolder} />
+        ) : items.length === 0 ? (
           <div className="tb-empty">
             <img src="assets/trash/trash-empty.png" alt="" width={56} height={62} />
             <h2>Your Trash Bin is empty</h2>
@@ -681,7 +708,7 @@ export function TrashApp({ dragHandlers, onClose, maximized = false, onMaximize 
           </div>
         )}
 
-        {shown.length > 0 && (
+        {shown.length > 0 && !folder && (
           <footer className="tb-footer">
             <span>Last trashed {ago(lastTrashed)}</span>
             <span>{`${plural(items.length, 'item')} • ${formatSize(totalSize)}`}</span>
@@ -889,6 +916,92 @@ const IconCaretSolid = () => (
     <path d="M2.5 4.25h7L6 8.25z" fill="currentColor" />
   </svg>
 );
+
+/** A trashed folder opened inside the bin (Figma 682:20749): a path back to the bin and the folder's files. */
+function FolderView({ folder, selected, onSelect, onBack }: { folder: TrashItem; selected: string | null; onSelect: (name: string | null) => void; onBack: () => void }) {
+  const files = folder.files ?? [];
+  const listRef = useRef<HTMLDivElement>(null);
+  const focusFile = (name: string) => listRef.current?.querySelector<HTMLElement>(`[data-file="${CSS.escape(name)}"]`)?.focus();
+  useEffect(() => {
+    // Land keyboard focus on the first file, so arrows and Esc work straight away.
+    if (files[0]) focusFile(files[0].name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folder.id]);
+  const current = selected ?? files[0]?.name;
+  return (
+    <div className="tb-folderview">
+      <nav className="tb-path" aria-label="Location">
+        <button type="button" className="tb-path__link" onClick={onBack}>
+          Trash Bin
+        </button>
+        <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">
+          <path d="M3.5 3.5 7 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="tb-path__current" aria-current="page">
+          {folder.name}
+        </span>
+      </nav>
+      {files.length === 0 ? (
+        <div className="tb-empty">
+          <h2>This folder is empty</h2>
+        </div>
+      ) : (
+        <div
+          ref={listRef}
+          className="tb-grid tb-grid--files"
+          role="listbox"
+          aria-label={`Files in ${folder.name}`}
+          onPointerDown={(e) => {
+            if (!(e.target as HTMLElement).closest('[data-file]')) onSelect(null);
+          }}
+          onKeyDown={(e) => {
+            const i = files.findIndex((f) => f.name === current);
+            const cols = Math.max(1, Math.round((listRef.current?.clientWidth ?? 0) / 167));
+            const move: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
+            if (e.key in move) {
+              e.preventDefault();
+              const next = files[Math.max(0, Math.min(files.length - 1, i + move[e.key]))];
+              onSelect(next.name);
+              focusFile(next.name);
+            } else if (e.key === 'Backspace' || (e.key === 'ArrowUp' && e.metaKey)) {
+              e.preventDefault();
+              onBack();
+            } else if (e.key === 'Escape') {
+              e.stopPropagation();
+              if (selected) onSelect(null);
+              else onBack();
+            }
+          }}
+        >
+          {files.map((f) => (
+            <div
+              key={f.name}
+              data-file={f.name}
+              className={`tb-tile${selected === f.name ? ' is-selected' : ''}`}
+              role="option"
+              aria-selected={selected === f.name}
+              aria-label={f.name}
+              tabIndex={f.name === current ? 0 : -1}
+              onClick={() => onSelect(f.name)}
+            >
+              <span className={`tb-tile__preview tb-tile__preview--${f.kind}`}>
+                <img className={`tb-preview__img tb-preview__img--${f.kind}`} src={f.thumb} alt="" draggable={false} />
+                <span className="tb-tile__badge">
+                  <FileBadge kind={f.kind} size={18} />
+                </span>
+              </span>
+              <span className="tb-tile__name">
+                <span className="tb-tile__label" title={f.name}>
+                  {shortName(f.name)}
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
